@@ -1,4 +1,4 @@
-# LandClaimPlugin — A'dan Z'ye Proje Bilgilendirme Raporu
+# LandClaimPlugin — A'dan Z'ye Proje Bilgilendirme Raporu 
 
 **Sürüm:** `3.4.0`  
 **Geliştirici / Paket:** `com.github.synkfr:LandClaimPlugin` (`org.ayosynk.landClaimPlugin`)  
