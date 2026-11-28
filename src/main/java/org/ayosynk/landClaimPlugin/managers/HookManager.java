@@ -43,6 +43,10 @@ public class HookManager {
                 new org.ayosynk.landClaimPlugin.hooks.papi.ClaimPluginExpansion(plugin).register();
                 plugin.getLogger().info("PlaceholderAPI detected. Expansions registered.");
             }
+            if (Bukkit.getPluginManager().isPluginEnabled("MiniPlaceholders")) {
+                new org.ayosynk.landClaimPlugin.hooks.papi.MiniPlaceholdersHook(plugin);
+                plugin.getLogger().info("MiniPlaceholders detected. Expansion registered.");
+            }
             if (configManager.getPluginConfig().bluemap.enabled
                     && Bukkit.getPluginManager().getPlugin("BlueMap") != null) {
                 blueMapHook = new BlueMapHook(plugin, claimManager);

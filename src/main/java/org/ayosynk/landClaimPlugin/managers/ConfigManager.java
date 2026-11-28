@@ -92,12 +92,7 @@ public class ConfigManager {
             plugin.getLogger().warning("Please fix the configuration errors in config.yml.");
         }
 
-        this.messagesConfig = eu.okaeri.configs.ConfigManager.create(MessagesConfig.class, (it) -> {
-            it.withConfigurer(new YamlBukkitConfigurer(), new SerdesBukkit());
-            it.withBindFile(new File(plugin.getDataFolder(), "locales/messages_" + pluginConfig.language + ".yml"));
-            it.saveDefaults();
-            it.load(true);
-        });
+        loadMessagesConfig();
 
         this.mainMenuConfig = eu.okaeri.configs.ConfigManager.create(MainMenuConfig.class, (it) -> {
             it.withConfigurer(new YamlBukkitConfigurer(), new SerdesBukkit());
@@ -294,9 +289,25 @@ public class ConfigManager {
         loadDefaultVisitorFlags();
     }
 
+    private void loadMessagesConfig() {
+        String lang = (pluginConfig.language == null || pluginConfig.language.isBlank())
+                ? "en-US"
+                : pluginConfig.language.replaceAll("[^a-zA-Z0-9_-]", "");
+        if (lang.isEmpty()) {
+            lang = "en-US";
+        }
+        File localeFile = new File(plugin.getDataFolder(), "locales/messages_" + lang + ".yml");
+        this.messagesConfig = eu.okaeri.configs.ConfigManager.create(MessagesConfig.class, (it) -> {
+            it.withConfigurer(new YamlBukkitConfigurer(), new SerdesBukkit());
+            it.withBindFile(localeFile);
+            it.saveDefaults();
+            it.load(true);
+        });
+    }
+
     public void reloadMainConfig() {
         pluginConfig.load();
-        messagesConfig.load();
+        loadMessagesConfig();
         mainMenuConfig.load();
         claimSettingsConfig.load();
         visitorSettingsConfig.load();
