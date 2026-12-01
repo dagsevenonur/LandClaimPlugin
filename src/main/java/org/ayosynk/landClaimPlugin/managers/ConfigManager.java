@@ -31,6 +31,7 @@ import org.ayosynk.landClaimPlugin.config.menus.OnlinePlayerSelectorConfig;
 import org.ayosynk.landClaimPlugin.config.menus.ProfileSelectorConfig;
 import org.ayosynk.landClaimPlugin.config.menus.RenameClaimConfig;
 import org.ayosynk.landClaimPlugin.config.menus.ChangeClaimColorConfig;
+import org.ayosynk.landClaimPlugin.config.menus.ClaimStoneConfig;
 import java.io.File;
 import java.util.List;
 
@@ -62,6 +63,7 @@ public class ConfigManager {
     private RoleEditConfig roleEditConfig;
     private OnlinePlayerSelectorConfig onlinePlayerSelectorConfig;
     private ProfileSelectorConfig profileSelectorConfig;
+    private ClaimStoneConfig claimStoneConfig;
 
     private List<String> blockedCommands = List.of();
     private List<String> blockedWorlds = List.of();
@@ -283,6 +285,13 @@ public class ConfigManager {
             it.load(true);
         });
 
+        this.claimStoneConfig = eu.okaeri.configs.ConfigManager.create(ClaimStoneConfig.class, (it) -> {
+            it.withConfigurer(new YamlBukkitConfigurer(), new SerdesBukkit());
+            it.withBindFile(new File(plugin.getDataFolder(), "menus/ClaimStone.yml"));
+            it.saveDefaults();
+            it.load(true);
+        });
+
         blockedCommands = pluginConfig.blockCmd.stream().map(String::toLowerCase).toList();
         blockedWorlds = pluginConfig.blockWorld.stream().map(String::toLowerCase).toList();
         loadBannedWords();
@@ -329,6 +338,7 @@ public class ConfigManager {
         changeClaimColorConfig.load();
         roleEditConfig.load();
         onlinePlayerSelectorConfig.load();
+        claimStoneConfig.load();
 
         blockedCommands = pluginConfig.blockCmd.stream().map(String::toLowerCase).toList();
         blockedWorlds = pluginConfig.blockWorld.stream().map(String::toLowerCase).toList();
@@ -350,6 +360,10 @@ public class ConfigManager {
 
     public ClaimSettingsConfig getClaimSettingsConfig() {
         return claimSettingsConfig;
+    }
+
+    public ClaimStoneConfig getClaimStoneConfig() {
+        return claimStoneConfig;
     }
 
     public VisitorSettingsConfig getVisitorSettingsConfig() {

@@ -33,7 +33,7 @@ public class ClaimSettingsGUI {
                                         "1 1 2 2 O 2 2 1 1",
                                         "1 2 2 2 2 2 2 2 1",
                                         "2 N C R W V T A 2",
-                                        "1 2 2 2 2 2 2 2 1",
+                                        "1 2 2 2 K 2 2 2 1",
                                         "1 1 2 2 B 2 2 1 1"
                         };
 
@@ -78,6 +78,9 @@ public class ClaimSettingsGUI {
                                                 profile.setPvpEnabled(newState);
                                                 profile.setPvpTimerEnd(0); // Permanent via GUI
                                                 plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                                                if (plugin.getClaimStoneManager() != null) {
+                                                        plugin.getClaimStoneManager().updateHologram(profile);
+                                                }
 
                                                 String messageKey = newState ? "pvp-enabled" : "pvp-disabled";
                                                 String rawMessage = plugin.getConfigManager().getMessage(messageKey);
@@ -118,6 +121,14 @@ public class ClaimSettingsGUI {
                                                 p.closeInventory();
                                                 TitleToggleGUI.open(p, profile, plugin);
                                         }) : GuiHelper.buildSlot(config.filler2.material, config.filler2.name, config.filler2.lore));
+
+                        ingredients.put('K', (canManageSettings && plugin.getClaimStoneManager().isEnabled())
+                                        ? GuiHelper.buildSlot(config.claimStone.material, config.claimStone.name,
+                                                        config.claimStone.lore, profile, player, ownerName, claimName, (p, e) -> {
+                                                                p.closeInventory();
+                                                                ClaimStoneGUI.open(p, profile, plugin);
+                                                        })
+                                        : GuiHelper.buildSlot(config.filler2.material, config.filler2.name, config.filler2.lore));
 
                         // Abandon: OWNER or ADMIN BYPASS
                         ingredients.put('A', canManage ? GuiHelper.buildSlot(config.abandonAll.material, config.abandonAll.name,

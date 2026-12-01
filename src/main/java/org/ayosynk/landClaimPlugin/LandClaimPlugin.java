@@ -36,6 +36,7 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
     private UpdateManager updateManager;
     private MinimapManager minimapManager;
     private ClaimDecayManager claimDecayManager;
+    private ClaimStoneManager claimStoneManager;
 
     // API delegate for interface methods
     private LandClaimAPIImpl apiDelegate;
@@ -80,6 +81,7 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
             // 6. Initialize business logic managers
             combatManager = new CombatManager(this);
             claimManager = new ClaimManager(this, configManager);
+            claimStoneManager = new ClaimStoneManager(this, claimManager, configManager);
             visualizationManager = new VisualizationManager(this, claimManager, configManager);
             warpManager = new WarpManager(this, configManager);
 
@@ -141,6 +143,9 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
             if (visualizationManager != null) {
                 visualizationManager.cleanupLocalDisplays();
                 getLogger().info("Cleared active visualization displays.");
+            }
+            if (claimStoneManager != null) {
+                claimStoneManager.cleanupAllDisplays();
             }
 
             // Close external connections
@@ -219,8 +224,15 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
         return claimDecayManager;
     }
 
+    public ClaimStoneManager getClaimStoneManager() {
+        return claimStoneManager;
+    }
+
     public void reloadPlugin() {
         configManager.reloadMainConfig();
+        if (claimStoneManager != null) {
+            claimStoneManager.rebuildIndex();
+        }
         if (hookManager != null) {
             hookManager.refreshMapHooks();
         }

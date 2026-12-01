@@ -47,6 +47,13 @@ public class ClaimProfile {
     private int bonusMemberSlots = 0;
     private int bonusWarpSlots = 0;
 
+    // Claim Stone settings
+    private String claimStoneWorld;
+    private int claimStoneX;
+    private int claimStoneY;
+    private int claimStoneZ;
+    private String claimStoneMaterial = "LODESTONE";
+
     public ClaimProfile(UUID profileId, UUID realOwnerId, String name) {
         this.profileId = profileId;
         this.realOwnerId = realOwnerId;
@@ -474,5 +481,65 @@ public class ClaimProfile {
 
     public void setBonusWarpSlots(int bonusWarpSlots) {
         this.bonusWarpSlots = bonusWarpSlots;
+    }
+
+    // --- Claim Stone ---
+
+    public boolean hasClaimStone() {
+        return claimStoneWorld != null && !claimStoneWorld.isEmpty();
+    }
+
+    public String getClaimStoneWorld() {
+        return claimStoneWorld;
+    }
+
+    public void setClaimStoneWorld(String claimStoneWorld) {
+        this.claimStoneWorld = claimStoneWorld;
+    }
+
+    public int getClaimStoneX() {
+        return claimStoneX;
+    }
+
+    public void setClaimStoneX(int claimStoneX) {
+        this.claimStoneX = claimStoneX;
+    }
+
+    public int getClaimStoneY() {
+        return claimStoneY;
+    }
+
+    public void setClaimStoneY(int claimStoneY) {
+        this.claimStoneY = claimStoneY;
+    }
+
+    public int getClaimStoneZ() {
+        return claimStoneZ;
+    }
+
+    public void setClaimStoneZ(int claimStoneZ) {
+        this.claimStoneZ = claimStoneZ;
+    }
+
+    public void setClaimStoneLocation(String world, int x, int y, int z) {
+        this.claimStoneWorld = world;
+        this.claimStoneX = x;
+        this.claimStoneY = y;
+        this.claimStoneZ = z;
+    }
+
+    public void clearClaimStoneLocation() {
+        this.claimStoneWorld = null;
+        this.claimStoneX = 0;
+        this.claimStoneY = 0;
+        this.claimStoneZ = 0;
+    }
+
+    public String getClaimStoneMaterial() {
+        return claimStoneMaterial != null && !claimStoneMaterial.isEmpty() ? claimStoneMaterial : "LODESTONE";
+    }
+
+    public void setClaimStoneMaterial(String claimStoneMaterial) {
+        this.claimStoneMaterial = claimStoneMaterial;
     }
 }

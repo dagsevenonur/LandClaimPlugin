@@ -89,6 +89,9 @@ public class ClaimManager {
                 }
                 plugin.getLogger().info("Loaded " + profiles.size() + " claim profiles. Spatial index contains " + 
                         chunkToProfileMap.size() + " chunks.");
+                if (plugin.getClaimStoneManager() != null) {
+                    plugin.getClaimStoneManager().rebuildIndex();
+                }
             })
             .exceptionally(throwable -> {
                 plugin.getLogger().severe("Failed to load claim profiles: " + throwable.getMessage());
@@ -467,6 +470,10 @@ public class ClaimManager {
         // Save to DB async
         saveAndSync(targetProfile);
 
+        if (plugin.getClaimStoneManager() != null) {
+            plugin.getClaimStoneManager().ensureClaimStone(targetProfile, player, pos);
+        }
+
         plugin.getVisualizationManager().invalidateCache(playerId);
         plugin.getHookManager().refreshMapHooks();
         return true;
@@ -594,6 +601,12 @@ public class ClaimManager {
         plugin.getCacheManager().getProfileCache().put(targetProfile.getProfileId(), targetProfile);
         saveAndSync(targetProfile);
 
+        if (plugin.getClaimStoneManager() != null) {
+            ChunkPosition centerPos = new ChunkPosition(centerChunk);
+            ChunkPosition stoneChunk = newlyClaimed.contains(centerPos) ? centerPos : newlyClaimed.iterator().next();
+            plugin.getClaimStoneManager().ensureClaimStone(targetProfile, player, stoneChunk);
+        }
+
         plugin.getVisualizationManager().invalidateCache(playerId);
         plugin.getVisualizationManager().showTemporary(player);
         plugin.getHookManager().refreshMapHooks();
@@ -659,6 +672,12 @@ public class ClaimManager {
         plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
         saveAndSync(profile);
 
+        if (plugin.getClaimStoneManager() != null) {
+            for (ChunkPosition pos : toUnclaim) {
+                plugin.getClaimStoneManager().handleChunkUnclaimed(profile, pos);
+            }
+        }
+
         plugin.getVisualizationManager().invalidateCache(player.getUniqueId());
         plugin.getVisualizationManager().showTemporary(player);
         plugin.getHookManager().refreshMapHooks();
@@ -690,6 +709,10 @@ public class ClaimManager {
         plugin.getCacheManager().getProfileCache().put(owner, profile);
         saveAndSync(profile);
 
+        if (plugin.getClaimStoneManager() != null) {
+            plugin.getClaimStoneManager().handleChunkUnclaimed(profile, pos);
+        }
+
         // Fire ClaimDeleteEvent
         org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent deleteEvent = new org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent(profile, pos, null, org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent.DeleteReason.PLAYER_ABANDON);
         Bukkit.getPluginManager().callEvent(deleteEvent);
@@ -718,6 +741,10 @@ public class ClaimManager {
             org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent deleteEvent =
                     new org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent(profile, chunk, ownerId, reason);
             Bukkit.getPluginManager().callEvent(deleteEvent);
+        }
+
+        if (plugin.getClaimStoneManager() != null) {
+            plugin.getClaimStoneManager().removeClaimStone(profile);
         }
 
         plugin.getCacheManager().getProfileCache().invalidate(profile.getProfileId());

@@ -245,4 +245,13 @@ public class MessagesConfig extends OkaeriConfig {
     public String adminDecayRunFinished = "<green>Decay check complete. <gold><claims></gold> claims decayed (<gold><chunks></gold> chunks freed).";
     public String adminDecayExemptSet = "<green>Decay exemption for <gold><player></gold> set to: <white><status></white>.";
     public String adminDecayDisabled = "<yellow>Claim auto-decay is currently disabled in config.yml.";
+
+    // --- Claim Stone ---
+    public String claimStoneCreated = "<green>Claim Taşı <gold><x>, <y>, <z></gold> konumuna yerleştirildi! Menüyü açmak için sağ tıkla.";
+    public String claimStoneCannotBreak = "<red>Claim Taşını kıramazsın! Taşımak veya yönetmek için claim menüsünü kullan.";
+    public String claimStoneMoved = "<green>Claim Taşı <gold><x>, <y>, <z></gold> konumuna taşındı!";
+    public String claimStoneAppearanceUpdated = "<green>Claim Taşının görünüşü <gold><material></gold> olarak değiştirildi!";
+    public String claimStoneMustBeInClaim = "<red>Claim Taşını buraya taşımak için bu claimin içinde durmalısın.";
+    public String claimStoneInvalidLocation = "<red>Claim Taşı şu anki konumuna yerleştirilemedi (boş bir bloğun üzerinde dur).";
+    public String claimStoneDisabled = "<red>Claim Taşı özelliği şu anda sunucuda devre dışı.";
 }

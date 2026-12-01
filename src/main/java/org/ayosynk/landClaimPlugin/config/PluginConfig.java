@@ -365,6 +365,42 @@ public class PluginConfig extends OkaeriConfig {
             "<yellow>Right-click to toggle zoom level.</yellow>"
         );
     }
+
+    @Comment("Claim Stone settings (physical block + hologram spawned inside newly created claims).")
+    public ClaimStoneSettings claimStone = new ClaimStoneSettings();
+
+    public static class ClaimStoneSettings extends OkaeriConfig {
+        @Comment("Enable/disable spawning a Claim Stone when a player creates a claim.")
+        public boolean enabled = true;
+
+        @Comment("Default Bukkit Material for newly created Claim Stones.")
+        public String defaultMaterial = "LODESTONE";
+
+        @Comment("Vertical offset above the Claim Stone block center for the hologram TextDisplay.")
+        public double hologramHeight = 1.45;
+
+        @Comment({
+            "Lines shown on the hologram above the Claim Stone (MiniMessage format).",
+            "Placeholders: <claim_name>, <owner>, <chunks>, <max_chunks>, <members>, <pvp_status>"
+        })
+        public List<String> hologramLines = List.of(
+            "<gold><bold><claim_name></bold></gold>",
+            "<gray>Sahibi: <white><owner>",
+            "<gray>Chunks: <aqua><chunks><gray>/<aqua><max_chunks>",
+            "<gray>Üyeler: <green><members> <dark_gray>| <gray>PvP: <pvp_status>",
+            "<yellow>Menüyü açmak için sağ tıklayın"
+        );
+
+        @Comment("Materials players can choose from in the Claim Stone appearance menu.")
+        public List<String> availableMaterials = List.of(
+            "LODESTONE", "BEACON", "CRYING_OBSIDIAN", "OBSIDIAN",
+            "AMETHYST_BLOCK", "EMERALD_BLOCK", "DIAMOND_BLOCK", "GOLD_BLOCK",
+            "IRON_BLOCK", "NETHERITE_BLOCK", "RESPAWN_ANCHOR", "END_PORTAL_FRAME",
+            "SEA_LANTERN", "GLOWSTONE", "REDSTONE_LAMP", "CHISELED_STONE_BRICKS",
+            "CHISELED_DEEPSLATE", "CHISELED_QUARTZ_BLOCK", "GILDED_BLACKSTONE",
+            "ANCIENT_DEBRIS", "REINFORCED_DEEPSLATE", "ENCHANTING_TABLE", "ENDER_CHEST"
+        );
+    }
     
     /**
      * Validate configuration values and return a list of error messages.

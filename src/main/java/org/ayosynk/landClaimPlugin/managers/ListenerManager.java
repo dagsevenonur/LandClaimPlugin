@@ -39,6 +39,7 @@ public class ListenerManager {
         pm.registerEvents(new CommandBlocker(plugin, claimManager), plugin);
         pm.registerEvents(new PlayerJoinListener(plugin, visualizationManager), plugin);
         pm.registerEvents(new org.ayosynk.landClaimPlugin.listeners.MinimapListener(plugin), plugin);
+        pm.registerEvents(new org.ayosynk.landClaimPlugin.listeners.ClaimStoneListener(plugin, plugin.getClaimStoneManager(), configManager), plugin);
 
         // Protection Listeners
         pm.registerEvents(new BlockProtectionListener(plugin, claimManager, configManager), plugin);

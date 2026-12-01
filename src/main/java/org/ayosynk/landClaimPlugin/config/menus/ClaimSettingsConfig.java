@@ -68,6 +68,13 @@ public class ClaimSettingsConfig extends OkaeriConfig {
             List.of(
                     "<gray>Toggle showing a title when players enter/leave."));
 
+    @Comment("Claim Stone Button")
+    public ItemConfig claimStone = new ItemConfig(
+            "LODESTONE",
+            "<aqua>Claim Taşı",
+            List.of(
+                    "<gray>Görünümü veya konumunu değiştirin"));
+
     @Comment("Abandon All Button")
     public ItemConfig abandonAll = new ItemConfig(
             "FLOWER_BANNER_PATTERN",
