@@ -30,6 +30,7 @@ public class CustomGui implements InventoryHolder {
 
     private final Inventory inventory;
     private Map<Integer, ClickAction> clickHandlers;
+    private boolean allowShiftClicks = false;
 
     /**
      * Must be called once during plugin enable, before any GUI is created.
@@ -57,9 +58,20 @@ public class CustomGui implements InventoryHolder {
      */
     public void setItem(int slot, ItemStack item, ClickAction action) {
         inventory.setItem(slot, item);
+        if (clickHandlers == null) return;
         if (action != null) {
             clickHandlers.put(slot, action);
+        } else {
+            clickHandlers.remove(slot);
         }
+    }
+
+    public boolean isAllowShiftClicks() {
+        return allowShiftClicks;
+    }
+
+    public void setAllowShiftClicks(boolean allowShiftClicks) {
+        this.allowShiftClicks = allowShiftClicks;
     }
 
     /**

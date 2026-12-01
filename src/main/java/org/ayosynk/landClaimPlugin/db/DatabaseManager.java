@@ -18,6 +18,7 @@ public class DatabaseManager {
     private PlayerDao playerDao;
     private WarpDao warpDao;
     private ProfileDao profileDao;
+    private FarmerDao farmerDao;
 
     public DatabaseManager(LandClaimPlugin plugin) {
         this.plugin = plugin;
@@ -45,10 +46,12 @@ public class DatabaseManager {
             this.playerDao = new SQLPlayerDao(plugin, this);
             this.warpDao = new SQLWarpDao(plugin, this);
             this.profileDao = new SQLProfileDao(plugin, this);
+            this.farmerDao = new SQLFarmerDao(plugin, this);
 
             this.playerDao.createTables();
             this.warpDao.createTables();
             this.profileDao.createTables();
+            this.farmerDao.createTables();
         } catch (SQLException e) {
             plugin.getLogger().severe("Failed to connect to the database! Disabling plugin.");
             e.printStackTrace();
@@ -79,6 +82,10 @@ public class DatabaseManager {
 
     public ProfileDao getProfileDao() {
         return profileDao;
+    }
+
+    public FarmerDao getFarmerDao() {
+        return farmerDao;
     }
 
     public Connection getConnection() throws SQLException {

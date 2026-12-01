@@ -2,6 +2,7 @@ package org.ayosynk.landClaimPlugin.managers;
 
 import org.ayosynk.landClaimPlugin.util.FoliaScheduler;
 import org.ayosynk.landClaimPlugin.LandClaimPlugin;
+import org.ayosynk.landClaimPlugin.hooks.economy.EconomyHook;
 import org.ayosynk.landClaimPlugin.hooks.map.BlueMapHook;
 import org.ayosynk.landClaimPlugin.hooks.map.DynmapHook;
 import org.ayosynk.landClaimPlugin.hooks.map.Pl3xMapHook;
@@ -24,6 +25,7 @@ public class HookManager {
     private DynmapHook dynmapHook;
     private SquaremapHook squaremapHook;
     private Pl3xMapHook pl3xmapHook;
+    private EconomyHook economyHook;
 
     public HookManager(LandClaimPlugin plugin, ClaimManager claimManager, ConfigManager configManager) {
         this.plugin = plugin;
@@ -37,7 +39,10 @@ public class HookManager {
             plugin.getLogger().info("WorldGuard detected. Enabling region gap protection.");
         }
 
+        this.economyHook = new EconomyHook(plugin);
+
         FoliaScheduler.runTask(plugin, () -> {
+            economyHook.init();
             if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
                 new org.ayosynk.landClaimPlugin.hooks.papi.LandClaimExpansion(plugin).register();
                 new org.ayosynk.landClaimPlugin.hooks.papi.ClaimPluginExpansion(plugin).register();
@@ -95,5 +100,9 @@ public class HookManager {
 
     public DynmapHook getDynmapHook() {
         return dynmapHook;
+    }
+
+    public EconomyHook getEconomyHook() {
+        return economyHook;
     }
 }

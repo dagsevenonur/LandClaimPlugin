@@ -140,7 +140,11 @@ public class VisitorSettingsConfig extends OkaeriConfig {
                         Map.entry("MANAGE_MEMBERS", new ItemConfig("PLAYER_HEAD", "<yellow>Manage Members",
                                         List.of("<gray>Allow adding/removing members and trusted players."))),
                         Map.entry("MANAGE_ROLES", new ItemConfig("WRITABLE_BOOK", "<yellow>Manage Roles",
-                                        List.of("<gray>Allow creating, editing, and deleting roles.")))
+                                        List.of("<gray>Allow creating, editing, and deleting roles."))),
+                        Map.entry("USE_FARMER", new ItemConfig("HAY_BLOCK", "<gold>Use Farmer",
+                                        List.of("<gray>Allow opening the Farmer storage and withdrawing items."))),
+                        Map.entry("MANAGE_FARMER", new ItemConfig("GOLDEN_HOE", "<gold>Manage Farmer",
+                                        List.of("<gray>Allow toggling, moving, purchasing, and upgrading the Farmer.")))
         );
 
         @Comment("Return to previous menu")

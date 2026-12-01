@@ -91,6 +91,7 @@ public class ClaimProfile {
         memberRole.addFlag("USE_REDSTONE");
         memberRole.addFlag("DAMAGE_MONSTERS");
         memberRole.addFlag("DAMAGE_ANIMALS");
+        memberRole.addFlag("USE_FARMER");
         this.roles.put(memberRole.getName().toLowerCase(), memberRole);
 
         // Default CoOwner Role (All Permissions)
@@ -119,6 +120,8 @@ public class ClaimProfile {
         coOwnerRole.addFlag("USE_FERTILIZER");
         coOwnerRole.addFlag("USE_LEASHES");
         coOwnerRole.addFlag("INTERACT_VILLAGERS");
+        coOwnerRole.addFlag("USE_FARMER");
+        coOwnerRole.addFlag("MANAGE_FARMER");
         this.roles.put(coOwnerRole.getName().toLowerCase(), coOwnerRole);
     }
 

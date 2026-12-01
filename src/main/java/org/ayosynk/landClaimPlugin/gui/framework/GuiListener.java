@@ -36,8 +36,10 @@ public final class GuiListener implements Listener {
         // Block interactions that could move items in/out
         switch (event.getClick()) {
             case SHIFT_LEFT, SHIFT_RIGHT -> {
-                return;
-            } // shift-click
+                if (!gui.isAllowShiftClicks()) {
+                    return;
+                }
+            } // shift-click (opt-in per GUI, event already cancelled)
             case NUMBER_KEY -> {
                 return;
             } // number key swap

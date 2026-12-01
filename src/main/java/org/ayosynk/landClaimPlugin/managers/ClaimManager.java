@@ -92,6 +92,9 @@ public class ClaimManager {
                 if (plugin.getClaimStoneManager() != null) {
                     plugin.getClaimStoneManager().rebuildIndex();
                 }
+                if (plugin.getFarmerManager() != null) {
+                    plugin.getFarmerManager().loadFromDatabase();
+                }
             })
             .exceptionally(throwable -> {
                 plugin.getLogger().severe("Failed to load claim profiles: " + throwable.getMessage());
@@ -677,6 +680,11 @@ public class ClaimManager {
                 plugin.getClaimStoneManager().handleChunkUnclaimed(profile, pos);
             }
         }
+        if (plugin.getFarmerManager() != null) {
+            for (ChunkPosition pos : toUnclaim) {
+                plugin.getFarmerManager().handleChunkUnclaimed(profile, pos);
+            }
+        }
 
         plugin.getVisualizationManager().invalidateCache(player.getUniqueId());
         plugin.getVisualizationManager().showTemporary(player);
@@ -712,6 +720,9 @@ public class ClaimManager {
         if (plugin.getClaimStoneManager() != null) {
             plugin.getClaimStoneManager().handleChunkUnclaimed(profile, pos);
         }
+        if (plugin.getFarmerManager() != null) {
+            plugin.getFarmerManager().handleChunkUnclaimed(profile, pos);
+        }
 
         // Fire ClaimDeleteEvent
         org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent deleteEvent = new org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent(profile, pos, null, org.ayosynk.landClaimPlugin.api.event.ClaimDeleteEvent.DeleteReason.PLAYER_ABANDON);
@@ -745,6 +756,9 @@ public class ClaimManager {
 
         if (plugin.getClaimStoneManager() != null) {
             plugin.getClaimStoneManager().removeClaimStone(profile);
+        }
+        if (plugin.getFarmerManager() != null) {
+            plugin.getFarmerManager().handleProfileDeleted(profile.getProfileId());
         }
 
         plugin.getCacheManager().getProfileCache().invalidate(profile.getProfileId());

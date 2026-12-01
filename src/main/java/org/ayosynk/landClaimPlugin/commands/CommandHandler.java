@@ -129,7 +129,8 @@ public class CommandHandler {
                 new BanCommand(plugin, claimManager, configManager),
                 new UnstuckCommand(plugin, claimManager, configManager),
                 new BuyCommand(plugin, claimManager, configManager),
-                new SellCommand(plugin, claimManager, configManager));
+                new SellCommand(plugin, claimManager, configManager),
+                new FarmerCommand(plugin, claimManager, configManager));
 
         for (LandClaimCommand cmd : playerCommands) {
             cmd.register(commandManager, playerClaimBuilder);

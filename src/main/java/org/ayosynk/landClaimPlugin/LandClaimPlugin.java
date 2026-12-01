@@ -37,6 +37,7 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
     private MinimapManager minimapManager;
     private ClaimDecayManager claimDecayManager;
     private ClaimStoneManager claimStoneManager;
+    private FarmerManager farmerManager;
 
     // API delegate for interface methods
     private LandClaimAPIImpl apiDelegate;
@@ -82,6 +83,7 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
             combatManager = new CombatManager(this);
             claimManager = new ClaimManager(this, configManager);
             claimStoneManager = new ClaimStoneManager(this, claimManager, configManager);
+            farmerManager = new FarmerManager(this, claimManager, configManager);
             visualizationManager = new VisualizationManager(this, claimManager, configManager);
             warpManager = new WarpManager(this, configManager);
 
@@ -146,6 +148,9 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
             }
             if (claimStoneManager != null) {
                 claimStoneManager.cleanupAllDisplays();
+            }
+            if (farmerManager != null) {
+                farmerManager.shutdown();
             }
 
             // Close external connections
@@ -228,10 +233,17 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
         return claimStoneManager;
     }
 
+    public FarmerManager getFarmerManager() {
+        return farmerManager;
+    }
+
     public void reloadPlugin() {
         configManager.reloadMainConfig();
         if (claimStoneManager != null) {
             claimStoneManager.rebuildIndex();
+        }
+        if (farmerManager != null) {
+            farmerManager.reloadConfig();
         }
         if (hookManager != null) {
             hookManager.refreshMapHooks();

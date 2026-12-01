@@ -40,6 +40,7 @@ public class ListenerManager {
         pm.registerEvents(new PlayerJoinListener(plugin, visualizationManager), plugin);
         pm.registerEvents(new org.ayosynk.landClaimPlugin.listeners.MinimapListener(plugin), plugin);
         pm.registerEvents(new org.ayosynk.landClaimPlugin.listeners.ClaimStoneListener(plugin, plugin.getClaimStoneManager(), configManager), plugin);
+        pm.registerEvents(new org.ayosynk.landClaimPlugin.listeners.FarmerListener(plugin, claimManager, plugin.getFarmerManager(), configManager), plugin);
 
         // Protection Listeners
         pm.registerEvents(new BlockProtectionListener(plugin, claimManager, configManager), plugin);

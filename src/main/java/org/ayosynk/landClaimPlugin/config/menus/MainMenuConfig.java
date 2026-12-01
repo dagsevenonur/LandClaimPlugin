@@ -39,6 +39,14 @@ public class MainMenuConfig extends OkaeriConfig {
         @Comment("Visitor Settings Button")
         public ItemConfig visitors = new ItemConfig("SKULL_BANNER_PATTERN", "Visitor Settings", List.of());
 
+        @Comment("Farmer (Çiftçi) Button")
+        public ItemConfig farmer = new ItemConfig(
+                        "HAY_BLOCK",
+                        "<gold><bold>Çiftçi</bold></gold>",
+                        List.of(
+                                        "<gray>Claim farmlarından düşen eşyaları",
+                                        "<gray>otomatik toplayan Çiftçi deposunu aç."));
+
         @Comment("Close Menu Button")
         public ItemConfig close = new ItemConfig("STRUCTURE_VOID", "close", List.of());
 

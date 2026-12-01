@@ -32,7 +32,7 @@ public class MainMenuGUI {
                         String[] structure = {
                                         "1 1 2 2 2 2 2 1 1",
                                         "1 M W A S T E V 1",
-                                        "2 2 2 2 2 2 2 2 2",
+                                        "2 2 2 2 F 2 2 2 2",
                                         "2 2 2 1 X 1 2 2 2"
                         };
 
@@ -103,6 +103,18 @@ public class MainMenuGUI {
                                                 p.closeInventory();
                                                 VisitorSettingsGUI.open(p, profile, plugin);
                                         }));
+                        ingredients.put('F', (plugin.getFarmerManager() != null && plugin.getFarmerManager().isEnabled())
+                                        ? GuiHelper.buildSlot(config.farmer.material, config.farmer.name,
+                                                        config.farmer.lore, profile, player, ownerName, claimName, (p, e) -> {
+                                                                p.closeInventory();
+                                                                if (plugin.getFarmerManager().hasFarmer(profile.getProfileId())) {
+                                                                        FarmerGUI.open(p, profile, plugin);
+                                                                } else {
+                                                                        FarmerPurchaseGUI.open(p, profile, plugin);
+                                                                }
+                                                        })
+                                        : GuiHelper.buildSlot(config.filler2.material, config.filler2.name,
+                                                        config.filler2.lore, profile, player, ownerName, claimName));
                         ingredients.put('X', GuiHelper.buildSlot(config.close.material, config.close.name,
                                         config.close.lore, profile, player, ownerName, claimName,
                                         (p, e) -> p.closeInventory()));

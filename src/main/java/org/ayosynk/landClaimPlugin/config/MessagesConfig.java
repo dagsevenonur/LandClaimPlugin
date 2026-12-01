@@ -254,4 +254,28 @@ public class MessagesConfig extends OkaeriConfig {
     public String claimStoneMustBeInClaim = "<red>Claim Taşını buraya taşımak için bu claimin içinde durmalısın.";
     public String claimStoneInvalidLocation = "<red>Claim Taşı şu anki konumuna yerleştirilemedi (boş bir bloğun üzerinde dur).";
     public String claimStoneDisabled = "<red>Claim Taşı özelliği şu anda sunucuda devre dışı.";
+
+    // --- Farmer (Çiftçi) ---
+    public String farmerDisabledServer = "<red>Çiftçi özelliği şu anda sunucuda devre dışı.";
+    public String farmerEconomyUnavailable = "<red>Sunucuda ekonomi eklentisi (Vault) bulunamadı! İşlem gerçekleştirilemedi.";
+    public String farmerInsufficientFunds = "<red>Yetersiz bakiye! Gerekli: <gold><cost></gold>, Bakiyen: <yellow><balance></yellow>.";
+    public String farmerPurchased = "<green>Çiftçi <gold><cost></gold> karşılığında başarıyla satın alındı ve konumuna yerleştirildi!";
+    public String farmerAlreadyOwned = "<red>Bu claimde zaten bir Çiftçi bulunuyor.";
+    public String farmerNotOwned = "<red>Bu claimde henüz bir Çiftçi yok. Önce <gold><cost></gold> karşılığında satın almalısın.";
+    public String farmerEnabled = "<green>Çiftçi <bold>aktif</bold> edildi! Artık farm eşyalarını toplayacak.";
+    public String farmerDisabled = "<yellow>Çiftçi <red><bold>devre dışı</bold></red> bırakıldı. Artık eşya toplamayacak.";
+    public String farmerMoved = "<green>Çiftçi NPC'si <gold><x>, <y>, <z></gold> konumuna taşındı!";
+    public String farmerMustBeInClaim = "<red>Bu işlem için kendi claim sınırların içinde durmalısın.";
+    public String farmerUpgraded = "<green>Çiftçi <aqua>Kademe <level></aqua> seviyesine yükseltildi! Yeni eşya başı depo limiti: <gold><limit></gold>.";
+    public String farmerMaxLevel = "<yellow>Çiftçin zaten maksimum kademeye (<aqua><level></aqua>) ulaştı!";
+    public String farmerWithdrew = "<green>Depodan <gold><amount>x <item></gold> envanterine çekildi.";
+    public String farmerInventoryFull = "<red>Envanterinde yeterli boş alan yok!";
+    public String farmerItemEmpty = "<red>Depoda bu eşyadan hiç bulunmuyor.";
+    public String farmerInvalidAmount = "<red>Geçersiz miktar! Lütfen 0'dan büyük bir sayı gir.";
+    public String farmerSellDisabled = "<red>Eşya satma özelliği şu anda devre dışı.";
+    public String farmerSold = "<green><gold><amount>x <item></gold> satıldı! Kazanılan: <gold><earned></gold>.";
+    public String farmerSoldAll = "<green>Depodaki <gold><amount></gold> eşya satıldı! Toplam kazanç: <gold><earned></gold>.";
+    public String farmerCannotSellItem = "<red>Bu eşya şu anda satılamıyor.";
+    public String farmerNoPermission = "<red>Bu claimin Çiftçisini kullanma yetkin yok.";
+    public String farmerNoManagePermission = "<red>Bu claimin Çiftçisini yönetme yetkin yok.";
 }

@@ -34,6 +34,10 @@ permissions:
       landclaim.update.notify: true
       landclaim.minimap: true
       landclaim.notify: true
+      landclaim.farmer: true
+  landclaim.farmer:
+    description: Access to the claim Farmer feature
+    default: true
   landclaim.notify:
     description: Toggle claim enter and leave chat notifications
     default: true

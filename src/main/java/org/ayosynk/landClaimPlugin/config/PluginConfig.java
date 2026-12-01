@@ -244,7 +244,8 @@ public class PluginConfig extends OkaeriConfig {
             "  USE_DOORS, USE_TRAPDOORS, USE_FENCE_GATES, USE_CONTAINERS, USE_WORKSTATIONS, USE_BEDS, USE_REDSTONE,",
             "  USE_LECTERNS, USE_BELLS, DAMAGE_ANIMALS, DAMAGE_MONSTERS, BREED_ANIMALS, SHEAR_ENTITIES, TRADE_VILLAGERS,",
             "  FEED_ANIMALS, LEASH_ENTITIES, MODIFY_ARMOR_STANDS, MODIFY_ITEM_FRAMES, RIDE_VEHICLES, MOUNT_ANIMALS,",
-            "  PLACE_VEHICLES, DESTROY_VEHICLES, USE_ENDER_PEARLS, USE_CHORUS_FRUIT, PICKUP_ITEMS, DROP_ITEMS"
+            "  PLACE_VEHICLES, DESTROY_VEHICLES, USE_ENDER_PEARLS, USE_CHORUS_FRUIT, PICKUP_ITEMS, DROP_ITEMS,",
+            "  USE_FARMER, MANAGE_FARMER"
         })
         public List<String> defaultFlags = List.of("DAMAGE_MONSTERS");
     }
@@ -399,6 +400,109 @@ public class PluginConfig extends OkaeriConfig {
             "SEA_LANTERN", "GLOWSTONE", "REDSTONE_LAMP", "CHISELED_STONE_BRICKS",
             "CHISELED_DEEPSLATE", "CHISELED_QUARTZ_BLOCK", "GILDED_BLACKSTONE",
             "ANCIENT_DEBRIS", "REINFORCED_DEEPSLATE", "ENCHANTING_TABLE", "ENDER_CHEST"
+        );
+    }
+
+    @Comment("Claim Farmer (Çiftçi) settings — automatically collects farm drops inside claims.")
+    public FarmerSettings farmer = new FarmerSettings();
+
+    public static class FarmerSettings extends OkaeriConfig {
+        @Comment("Master toggle to enable/disable the Farmer feature server-wide.")
+        public boolean enabled = true;
+
+        @Comment("Cost to unlock/purchase the Farmer for a claim (default: 1500).")
+        public double purchaseCost = 1500.0;
+
+        @Comment("Maximum storage upgrade tier (default: 5).")
+        public int maxLevel = 5;
+
+        @Comment({
+            "Per-item storage limit for each tier (index 0 = Tier 1, index 4 = Tier 5).",
+            "Must contain at least maxLevel entries."
+        })
+        public List<Integer> levelLimits = List.of(256, 512, 1024, 2048, 4096);
+
+        @Comment({
+            "Upgrade cost for each tier transition (index 0 = Tier 1->2, index 3 = Tier 4->5).",
+            "Must contain at least (maxLevel - 1) entries."
+        })
+        public List<Double> upgradeCosts = List.of(1000.0, 2500.0, 5000.0, 10000.0);
+
+        @Comment("Enable or disable selling stored items directly from the Farmer GUI (disabled by default).")
+        public boolean sellEnabled = false;
+
+        @Comment("Unit sell prices per Bukkit Material when sellEnabled is true.")
+        public java.util.Map<String, Double> sellPrices = java.util.Map.ofEntries(
+            java.util.Map.entry("WHEAT", 2.0),
+            java.util.Map.entry("CARROT", 1.5),
+            java.util.Map.entry("POTATO", 1.5),
+            java.util.Map.entry("BEETROOT", 2.0),
+            java.util.Map.entry("SUGAR_CANE", 1.5),
+            java.util.Map.entry("CACTUS", 1.5),
+            java.util.Map.entry("PUMPKIN", 3.0),
+            java.util.Map.entry("MELON_SLICE", 0.5),
+            java.util.Map.entry("COCOA_BEANS", 2.0),
+            java.util.Map.entry("NETHER_WART", 3.0),
+            java.util.Map.entry("BAMBOO", 0.5),
+            java.util.Map.entry("IRON_INGOT", 5.0),
+            java.util.Map.entry("BONE", 1.5),
+            java.util.Map.entry("GUNPOWDER", 2.5),
+            java.util.Map.entry("ROTTEN_FLESH", 0.5),
+            java.util.Map.entry("STRING", 1.5),
+            java.util.Map.entry("ENDER_PEARL", 5.0),
+            java.util.Map.entry("BLAZE_ROD", 6.0)
+        );
+
+        @Comment("If true, excess farm drops are deleted when storage is full (anti-lag). If false, they remain on the ground.")
+        public boolean deleteOverflowWhenFull = false;
+
+        @Comment("If true, items manually dropped by players (Q / inventory drop) are ignored by the Farmer.")
+        public boolean ignorePlayerDrops = true;
+
+        @Comment("Interval in seconds for asynchronously flushing modified Farmer storage to the database.")
+        public int saveIntervalSeconds = 60;
+
+        @Comment("Vertical offset above the Farmer NPC feet for the TextDisplay hologram.")
+        public double hologramHeight = 2.25;
+
+        @Comment("Villager profession for the Farmer NPC (e.g., FARMER, LIBRARIAN, NITWIT).")
+        public String villagerProfession = "FARMER";
+
+        @Comment("Villager biome outfit for the Farmer NPC (e.g., PLAINS, SAVANNA, TAIGA, DESERT, JUNGLE, SNOW, SWAMP).")
+        public String villagerType = "PLAINS";
+
+        @Comment({
+            "Hologram lines shown above the Farmer NPC (MiniMessage format).",
+            "Placeholders: <claim_name>, <owner>, <level>, <max_level>, <limit>, <total_items>, <status>"
+        })
+        public List<String> hologramLines = List.of(
+            "<gold><bold>Çiftçi</bold></gold>",
+            "<gray>Claim: <white><claim_name>",
+            "<gray>Kademe: <aqua><level><gray>/<aqua><max_level> <dark_gray>| <gray>Limit: <yellow><limit>",
+            "<gray>Durum: <status>",
+            "<yellow>Depoyu açmak için sağ tıkla"
+        );
+
+        @Comment("List of Bukkit Material names automatically collected by the Farmer inside claim boundaries.")
+        public List<String> collectableItems = List.of(
+            // Crops & Plants
+            "WHEAT", "WHEAT_SEEDS", "CARROT", "POTATO", "POISONOUS_POTATO",
+            "BEETROOT", "BEETROOT_SEEDS", "SUGAR_CANE", "CACTUS",
+            "PUMPKIN", "MELON_SLICE", "MELON", "COCOA_BEANS", "NETHER_WART",
+            "BAMBOO", "SWEET_BERRIES", "GLOW_BERRIES", "KELP",
+            "RED_MUSHROOM", "BROWN_MUSHROOM", "MOSS_BLOCK", "CHORUS_FRUIT",
+            "HONEYCOMB", "APPLE", "POPPY", "DANDELION",
+            // Mob & Animal Farm Drops
+            "ROTTEN_FLESH", "BONE", "ARROW", "STRING", "SPIDER_EYE",
+            "GUNPOWDER", "ENDER_PEARL", "BLAZE_ROD", "SLIME_BALL",
+            "MAGMA_CREAM", "GHAST_TEAR", "GOLD_NUGGET", "GOLD_INGOT",
+            "IRON_INGOT", "PRISMARINE_SHARD", "PRISMARINE_CRYSTALS",
+            "INK_SAC", "GLOW_INK_SAC", "FEATHER", "EGG", "LEATHER",
+            "BEEF", "COOKED_BEEF", "PORKCHOP", "COOKED_PORKCHOP",
+            "CHICKEN", "COOKED_CHICKEN", "MUTTON", "COOKED_MUTTON",
+            "RABBIT", "COOKED_RABBIT", "RABBIT_HIDE", "RABBIT_FOOT",
+            "WHITE_WOOL", "PHANTOM_MEMBRANE", "EMERALD", "REDSTONE",
+            "GLOWSTONE_DUST", "SUGAR", "GLASS_BOTTLE", "STICK", "COAL"
         );
     }
     

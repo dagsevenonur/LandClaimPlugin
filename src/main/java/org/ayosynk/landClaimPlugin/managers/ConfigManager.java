@@ -32,6 +32,7 @@ import org.ayosynk.landClaimPlugin.config.menus.ProfileSelectorConfig;
 import org.ayosynk.landClaimPlugin.config.menus.RenameClaimConfig;
 import org.ayosynk.landClaimPlugin.config.menus.ChangeClaimColorConfig;
 import org.ayosynk.landClaimPlugin.config.menus.ClaimStoneConfig;
+import org.ayosynk.landClaimPlugin.config.menus.FarmerConfig;
 import java.io.File;
 import java.util.List;
 
@@ -64,6 +65,7 @@ public class ConfigManager {
     private OnlinePlayerSelectorConfig onlinePlayerSelectorConfig;
     private ProfileSelectorConfig profileSelectorConfig;
     private ClaimStoneConfig claimStoneConfig;
+    private FarmerConfig farmerConfig;
 
     private List<String> blockedCommands = List.of();
     private List<String> blockedWorlds = List.of();
@@ -144,6 +146,14 @@ public class ConfigManager {
         }
         if (!visitorSettingsConfig.flags.containsKey("MANAGE_ROLES")) {
             visitorSettingsConfig.flags.put("MANAGE_ROLES", new VisitorSettingsConfig.ItemConfig("WRITABLE_BOOK", "<yellow>Manage Roles", java.util.List.of("<gray>Allow creating, editing, and deleting roles.")));
+            changed = true;
+        }
+        if (!visitorSettingsConfig.flags.containsKey("USE_FARMER")) {
+            visitorSettingsConfig.flags.put("USE_FARMER", new VisitorSettingsConfig.ItemConfig("HAY_BLOCK", "<gold>Use Farmer", java.util.List.of("<gray>Allow opening the Farmer storage and withdrawing items.")));
+            changed = true;
+        }
+        if (!visitorSettingsConfig.flags.containsKey("MANAGE_FARMER")) {
+            visitorSettingsConfig.flags.put("MANAGE_FARMER", new VisitorSettingsConfig.ItemConfig("GOLDEN_HOE", "<gold>Manage Farmer", java.util.List.of("<gray>Allow toggling, moving, purchasing, and upgrading the Farmer.")));
             changed = true;
         }
 
@@ -292,6 +302,13 @@ public class ConfigManager {
             it.load(true);
         });
 
+        this.farmerConfig = eu.okaeri.configs.ConfigManager.create(FarmerConfig.class, (it) -> {
+            it.withConfigurer(new YamlBukkitConfigurer(), new SerdesBukkit());
+            it.withBindFile(new File(plugin.getDataFolder(), "menus/Farmer.yml"));
+            it.saveDefaults();
+            it.load(true);
+        });
+
         blockedCommands = pluginConfig.blockCmd.stream().map(String::toLowerCase).toList();
         blockedWorlds = pluginConfig.blockWorld.stream().map(String::toLowerCase).toList();
         loadBannedWords();
@@ -339,6 +356,7 @@ public class ConfigManager {
         roleEditConfig.load();
         onlinePlayerSelectorConfig.load();
         claimStoneConfig.load();
+        farmerConfig.load();
 
         blockedCommands = pluginConfig.blockCmd.stream().map(String::toLowerCase).toList();
         blockedWorlds = pluginConfig.blockWorld.stream().map(String::toLowerCase).toList();
@@ -364,6 +382,10 @@ public class ConfigManager {
 
     public ClaimStoneConfig getClaimStoneConfig() {
         return claimStoneConfig;
+    }
+
+    public FarmerConfig getFarmerConfig() {
+        return farmerConfig;
     }
 
     public VisitorSettingsConfig getVisitorSettingsConfig() {
