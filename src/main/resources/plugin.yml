@@ -10,6 +10,8 @@ permissions:
     description: All landclaim permissions
     children:
       landclaim.claim: true
+      landclaim.auto: true
+      landclaim.unstuck: true
       landclaim.admin: true
       landclaim.list: true
       landclaim.menu.*: true

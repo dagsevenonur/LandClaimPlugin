@@ -114,7 +114,7 @@ public class MemberCommand implements LandClaimCommand {
 
         // /claim member kick <player>
         manager.command(memberBuilder.literal("kick")
-                .required("player", StringParser.stringParser(), OfflinePlayerSuggestions.all())
+                .required("player", StringParser.stringParser(), OfflinePlayerSuggestions.profileMembers(claimManager))
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.member", plugin)) return;

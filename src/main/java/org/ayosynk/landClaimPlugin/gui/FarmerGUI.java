@@ -134,7 +134,7 @@ public class FarmerGUI {
                                 }
                                 p.closeInventory();
                                 FoliaScheduler.runForPlayer(plugin, p, () -> AnvilInputGUI.open(
-                                        plugin, p, "Çekilecek Miktar",
+                                        plugin, p, config.withdrawAmountTitle,
                                         String.valueOf(Math.min(mat.getMaxStackSize(), farmer.getStoredAmount(mat))),
                                         input -> {
                                             if (input != null && !input.isBlank()) {
@@ -182,11 +182,11 @@ public class FarmerGUI {
                     "P F T U S R I B N"
             };
 
-            String statusStr = farmer.isEnabled() ? "<green>Aktif" : "<red>Devre Dışı";
+            String statusStr = farmer.isEnabled() ? config.statusActive : config.statusDisabled;
             String locStr = farmer.hasLocation()
                     ? farmer.getWorld() + " (" + (int) Math.floor(farmer.getX()) + ", "
                             + (int) Math.floor(farmer.getY()) + ", " + (int) Math.floor(farmer.getZ()) + ")"
-                    : "Yerleştirilmemiş";
+                    : config.notPlacedLabel;
             long totalItems = farmer.getTotalStoredItems();
 
             Map<Character, SlotDefinition> ingredients = new HashMap<>();
@@ -235,7 +235,9 @@ public class FarmerGUI {
                                     ? pg.getPage() : initialPage;
                             p.closeInventory();
                             ConfirmationGUI.open(p,
-                                    "<gold>Kademe " + (level + 1) + " Yükselt (<yellow>" + upgCostStr + "</yellow>)?",
+                                    config.upgradeConfirmTitle
+                                            .replace("<level>", String.valueOf(level + 1))
+                                            .replace("<cost>", upgCostStr),
                                     () -> FoliaScheduler.runForPlayer(plugin, p, () -> {
                                         fm.upgradeFarmer(p, profile);
                                         FarmerGUI.open(p, profile, plugin, onlyStored, curPage);
@@ -269,7 +271,7 @@ public class FarmerGUI {
                                     ? pg.getPage() : initialPage;
                             p.closeInventory();
                             ConfirmationGUI.open(p,
-                                    "<gold>Tüm eşyaları sat (<yellow>" + totalValStr + "</yellow>)?",
+                                    config.sellAllConfirmTitle.replace("<total_value>", totalValStr),
                                     () -> FoliaScheduler.runForPlayer(plugin, p, () -> {
                                         fm.sellAllItems(p, profile);
                                         FarmerGUI.open(p, profile, plugin, onlyStored, curPage);

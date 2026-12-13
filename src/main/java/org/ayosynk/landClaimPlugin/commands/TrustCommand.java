@@ -156,7 +156,7 @@ public class TrustCommand implements LandClaimCommand {
 
         // /claim trust remove <player>
         manager.command(trustBuilder.literal("remove")
-                .required("player", StringParser.stringParser(), OfflinePlayerSuggestions.all())
+                .required("player", StringParser.stringParser(), OfflinePlayerSuggestions.profileTrusted(claimManager))
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.trust", plugin)) return;

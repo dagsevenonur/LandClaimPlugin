@@ -51,6 +51,7 @@ public class ClaimStoneManager {
     private final NamespacedKey hologramKey;
 
     private final Map<BlockKey, ClaimProfile> stoneLocationMap = new ConcurrentHashMap<>();
+    private final Map<ChunkPosition, ClaimProfile> stoneChunkMap = new ConcurrentHashMap<>();
     private final Map<UUID, TextDisplay> activeHolograms = new ConcurrentHashMap<>();
 
     public ClaimStoneManager(LandClaimPlugin plugin, ClaimManager claimManager, ConfigManager configManager) {
@@ -67,6 +68,7 @@ public class ClaimStoneManager {
 
     public void rebuildIndex() {
         stoneLocationMap.clear();
+        stoneChunkMap.clear();
         if (!isEnabled()) return;
 
         for (ClaimProfile profile : claimManager.getAllProfiles()) {
@@ -77,6 +79,7 @@ public class ClaimStoneManager {
                         profile.getClaimStoneY(),
                         profile.getClaimStoneZ());
                 stoneLocationMap.put(key, profile);
+                stoneChunkMap.put(new ChunkPosition(key.world(), key.x() >> 4, key.z() >> 4), profile);
 
                 Location loc = getStoneLocation(profile);
                 if (loc != null && loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
@@ -146,6 +149,7 @@ public class ClaimStoneManager {
                 targetLoc.getBlockZ());
 
         stoneLocationMap.put(BlockKey.of(targetLoc), profile);
+        stoneChunkMap.put(new ChunkPosition(targetLoc), profile);
         claimManager.saveAndSync(profile);
 
         final Material finalMat = resolved;
@@ -171,6 +175,7 @@ public class ClaimStoneManager {
         Location oldLoc = getStoneLocation(profile);
         if (oldLoc != null) {
             stoneLocationMap.remove(BlockKey.of(oldLoc));
+            stoneChunkMap.remove(new ChunkPosition(oldLoc), profile);
             final UUID profileId = profile.getProfileId();
             FoliaScheduler.runAtLocation(plugin, oldLoc, () -> {
                 removeHologramAt(profileId, oldLoc);
@@ -187,6 +192,7 @@ public class ClaimStoneManager {
                 blockLoc.getBlockY(),
                 blockLoc.getBlockZ());
         stoneLocationMap.put(BlockKey.of(blockLoc), profile);
+        stoneChunkMap.put(new ChunkPosition(blockLoc), profile);
         claimManager.saveAndSync(profile);
 
         Material mat = getStoneMaterial(profile);
@@ -227,6 +233,7 @@ public class ClaimStoneManager {
                 profile.getClaimStoneY(),
                 profile.getClaimStoneZ());
         stoneLocationMap.remove(key);
+        stoneChunkMap.remove(new ChunkPosition(key.world(), key.x() >> 4, key.z() >> 4), profile);
         profile.clearClaimStoneLocation();
 
         final UUID profileId = profile.getProfileId();
@@ -297,22 +304,30 @@ public class ClaimStoneManager {
     public void onChunkLoad(Chunk chunk) {
         if (!isEnabled() || chunk == null) return;
 
-        String worldName = chunk.getWorld().getName();
-        int cx = chunk.getX();
-        int cz = chunk.getZ();
-
-        for (Map.Entry<BlockKey, ClaimProfile> entry : stoneLocationMap.entrySet()) {
-            BlockKey key = entry.getKey();
-            if (key.world().equals(worldName) && (key.x() >> 4) == cx && (key.z() >> 4) == cz) {
-                ClaimProfile profile = entry.getValue();
-                Location loc = new Location(chunk.getWorld(), key.x(), key.y(), key.z());
-                Material mat = getStoneMaterial(profile);
-                if (loc.getBlock().getType() != mat) {
-                    loc.getBlock().setType(mat, false);
-                }
-                spawnOrUpdateAtLocation(profile, loc);
+        ChunkPosition chunkPos = new ChunkPosition(chunk);
+        ClaimProfile profile = stoneChunkMap.get(chunkPos);
+        if (profile == null) {
+            // Fallback O(1) lookup via spatial claim index in case index wasn't built yet
+            ClaimProfile atChunk = claimManager.getProfileAt(chunkPos);
+            if (atChunk != null && atChunk.hasClaimStone()
+                    && chunkPos.world().equals(atChunk.getClaimStoneWorld())
+                    && (atChunk.getClaimStoneX() >> 4) == chunkPos.x()
+                    && (atChunk.getClaimStoneZ() >> 4) == chunkPos.z()) {
+                profile = atChunk;
+                stoneChunkMap.put(chunkPos, profile);
+            } else {
+                return;
             }
         }
+
+        if (!profile.hasClaimStone()) return;
+        Location loc = new Location(chunk.getWorld(),
+                profile.getClaimStoneX(), profile.getClaimStoneY(), profile.getClaimStoneZ());
+        Material mat = getStoneMaterial(profile);
+        if (loc.getBlock().getType() != mat) {
+            loc.getBlock().setType(mat, false);
+        }
+        spawnOrUpdateAtLocation(profile, loc);
     }
 
     public void cleanupAllDisplays() {

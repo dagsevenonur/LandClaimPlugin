@@ -11,8 +11,11 @@ import java.util.List;
 @Header("Names and lore support MiniMessage formatting")
 public class ClaimStoneConfig extends OkaeriConfig {
 
-    public String title = "Claim Taşı: {claim_name}";
-    public String appearanceTitle = "Claim Taşı Görünüşü Seç";
+    public String title = "Claim Stone: {claim_name}";
+    public String appearanceTitle = "Select Claim Stone Appearance";
+    public String notPlacedLabel = "Not Placed";
+    public String currentlySelectedLore = "<green>Currently selected";
+    public String clickToSelectLore = "<gray>Click to select this block";
 
     @Comment("Filler 1 (Primary filler)")
     public ItemConfig filler1 = new ItemConfig("WHITE_STAINED_GLASS_PANE", " ", List.of());
@@ -23,42 +26,42 @@ public class ClaimStoneConfig extends OkaeriConfig {
     @Comment("Claim Stone Info Item")
     public ItemConfig info = new ItemConfig(
             "LODESTONE",
-            "<gold>Claim Taşı Bilgisi",
+            "<gold>Claim Stone Info",
             List.of(
-                    "<gray>Blok Türü: <aqua><material>",
-                    "<gray>Konum: <white><location>"));
+                    "<gray>Block Type: <aqua><material>",
+                    "<gray>Location: <white><location>"));
 
     @Comment("Change Appearance Button")
     public ItemConfig changeAppearance = new ItemConfig(
             "AMETHYST_CLUSTER",
-            "<light_purple>Görünüşü Değiştir",
+            "<light_purple>Change Appearance",
             List.of(
-                    "<gray>Claim Taşın için farklı",
-                    "<gray>bir blok görünüşü seç."));
+                    "<gray>Choose a different block material",
+                    "<gray>for your Claim Stone."));
 
     @Comment("Relocate Button")
     public ItemConfig relocate = new ItemConfig(
             "COMPASS",
-            "<green>Buraya Taşı",
+            "<green>Relocate Here",
             List.of(
-                    "<gray>Claim Taşını şu an bulunduğun",
-                    "<gray>konuma taşır."));
+                    "<gray>Move the Claim Stone to your",
+                    "<gray>current position."));
 
     @Comment("Back Button")
     public ItemConfig back = new ItemConfig(
             "SPECTRAL_ARROW",
-            "<red>Geri",
+            "<red>Back",
             List.of(
-                    "<gray>Claim Ayarlarına dön."));
+                    "<gray>Return to Claim Settings."));
 
     @Comment("Navigation Bar Filler (Appearance Menu)")
     public ItemConfig navFill = new ItemConfig("GRAY_STAINED_GLASS_PANE", " ", List.of());
 
     @Comment("Previous Page Button (Appearance Menu)")
-    public ItemConfig previousPage = new ItemConfig("ARROW", "<yellow>Önceki Sayfa", List.of());
+    public ItemConfig previousPage = new ItemConfig("ARROW", "<yellow>Previous Page", List.of());
 
     @Comment("Next Page Button (Appearance Menu)")
-    public ItemConfig nextPage = new ItemConfig("ARROW", "<yellow>Sonraki Sayfa", List.of());
+    public ItemConfig nextPage = new ItemConfig("ARROW", "<yellow>Next Page", List.of());
 
     public static class ItemConfig extends OkaeriConfig {
         public String material;

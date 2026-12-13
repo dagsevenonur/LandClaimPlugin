@@ -46,7 +46,7 @@ public class ClaimStoneGUI {
             String stoneLocationStr = profile.hasClaimStone()
                     ? profile.getClaimStoneWorld() + " (" + profile.getClaimStoneX() + ", "
                             + profile.getClaimStoneY() + ", " + profile.getClaimStoneZ() + ")"
-                    : "Yerleştirilmemiş";
+                    : config.notPlacedLabel;
 
             List<String> infoLore = new ArrayList<>();
             for (String line : config.info.lore) {

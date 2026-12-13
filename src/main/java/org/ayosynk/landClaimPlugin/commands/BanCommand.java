@@ -79,7 +79,7 @@ public class BanCommand implements LandClaimCommand {
 
         // /claim unban <player>
         manager.command(claimBuilder.literal("unban")
-                .required("player", StringParser.stringParser(), OfflinePlayerSuggestions.all())
+                .required("player", StringParser.stringParser(), OfflinePlayerSuggestions.profileBanned(claimManager))
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.ban", plugin)) return;

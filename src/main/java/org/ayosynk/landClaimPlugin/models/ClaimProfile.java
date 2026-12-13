@@ -27,6 +27,7 @@ public class ClaimProfile {
     private final Map<UUID, String> memberRoles = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> allyFlags = new ConcurrentHashMap<>();
     private final Set<UUID> bannedPlayers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Long> bannedAtTimestamps = new ConcurrentHashMap<>();
     private final Map<String, Warp> warps = new ConcurrentHashMap<>();
     private String claimColor; // Hex color string, e.g. "#00FF00", nullable (falls back to default)
     private String visualizationMode = "DISPLAY_ENTITY"; // "DISPLAY_ENTITY" or "PARTICLE"
@@ -416,11 +417,24 @@ public class ClaimProfile {
     public void addBannedPlayer(UUID playerId) {
         if (playerId == null) return;
         bannedPlayers.add(playerId);
+        bannedAtTimestamps.putIfAbsent(playerId, System.currentTimeMillis());
+    }
+
+    public void addBannedPlayer(UUID playerId, long bannedAt) {
+        if (playerId == null) return;
+        bannedPlayers.add(playerId);
+        bannedAtTimestamps.put(playerId, bannedAt);
+    }
+
+    public long getBannedAt(UUID playerId) {
+        if (playerId == null) return 0L;
+        return bannedAtTimestamps.computeIfAbsent(playerId, k -> System.currentTimeMillis());
     }
 
     public void removeBannedPlayer(UUID playerId) {
         if (playerId == null) return;
         bannedPlayers.remove(playerId);
+        bannedAtTimestamps.remove(playerId);
     }
 
     // --- Warps ---

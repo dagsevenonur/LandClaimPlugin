@@ -28,6 +28,7 @@ public class EventListener implements Listener {
     private final ConfigManager configManager;
     private final Map<UUID, ChunkPosition> lastChunkMap = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastActionBarMap = new ConcurrentHashMap<>();
+    private final Map<UUID, Component> lastActionBarComponentMap = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> lastClaimStatusMap = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastPlayerStatusMap = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> chatNotifyPreferences = new ConcurrentHashMap<>();
@@ -52,7 +53,7 @@ public class EventListener implements Listener {
 
     private void updateActionBar(Player player) {
         UUID playerId = player.getUniqueId();
-        ChunkPosition currentPos = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition currentPos = new ChunkPosition(player.getLocation());
         ChunkPosition lastPos = lastChunkMap.get(playerId);
 
         boolean isClaimed = claimManager.isChunkClaimed(currentPos);
@@ -198,22 +199,17 @@ public class EventListener implements Listener {
                 message = configManager.getActionBarMessage("actionbar-wilderness");
             }
 
-            lastActionBarMap.put(playerId, message);
+            String previous = lastActionBarMap.put(playerId, message);
+            if (!Objects.equals(previous, message)) {
+                lastActionBarComponentMap.put(playerId, MiniMessage.miniMessage().deserialize(message));
+            }
         }
 
-        // Always send the cached message to ensure persistence across all claims and
-        // wilderness
-        String cachedMessage = lastActionBarMap.get(playerId);
-        if (cachedMessage != null) {
-            sendActionBar(player, cachedMessage);
+        // Always send the cached pre-deserialized Component to avoid re-parsing MiniMessage every tick
+        Component cachedComp = lastActionBarComponentMap.get(playerId);
+        if (cachedComp != null && configManager.isActionBarEnabled()) {
+            player.sendActionBar(cachedComp);
         }
-    }
-
-    private void sendActionBar(Player player, String message) {
-        if (!configManager.isActionBarEnabled()) {
-            return;
-        }
-        player.sendActionBar(MiniMessage.miniMessage().deserialize(message));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -238,22 +234,24 @@ public class EventListener implements Listener {
     public void onPlayerMove(PlayerMoveEvent event) {
         Location from = event.getFrom();
         Location to = event.getTo();
-        if (to == null)
+        if (to == null || from.getWorld() == null || to.getWorld() == null)
             return;
 
-        Chunk fromChunk = from.getChunk();
-        Chunk toChunk = to.getChunk();
-        if (fromChunk.equals(toChunk))
+        // Fast bit-shift chunk comparison: avoids getChunk() lookup on every movement tick
+        if ((from.getBlockX() >> 4) == (to.getBlockX() >> 4)
+                && (from.getBlockZ() >> 4) == (to.getBlockZ() >> 4)
+                && from.getWorld().equals(to.getWorld()))
             return;
 
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
+        ChunkPosition toPos = new ChunkPosition(to);
 
         // Ban enforcement: if the player is banned from the destination claim, push
         // them back to their previous position. Admins with landclaim.admin bypass
         // this — they're not subject to a regular player's ban list.
         if (!player.hasPermission("landclaim.admin")) {
-            ClaimProfile toProfile = claimManager.getProfileAt(new ChunkPosition(toChunk));
+            ClaimProfile toProfile = claimManager.getProfileAt(toPos);
             if (toProfile != null && toProfile.isBanned(playerId)) {
                 event.setTo(from);
                 return;
@@ -264,8 +262,8 @@ public class EventListener implements Listener {
         updateActionBar(player);
 
         if (plugin.getCommandHandler().isAutoClaimEnabled(playerId)) {
-            ChunkPosition pos = new ChunkPosition(toChunk);
-            if (!claimManager.isChunkClaimed(pos)) {
+            if (!claimManager.isChunkClaimed(toPos)) {
+                Chunk toChunk = to.getChunk();
                 if (claimManager.claimChunk(player, toChunk)) {
                     ClaimProfile profile = claimManager.getActiveProfile(player);
                     int count = profile != null ? profile.getOwnedChunks().size() : 1;
@@ -280,10 +278,9 @@ public class EventListener implements Listener {
         }
 
         if (plugin.getCommandHandler().isAutoUnclaimEnabled(playerId)) {
-            ChunkPosition toPos = new ChunkPosition(toChunk);
             ClaimProfile activeProfile = claimManager.getActiveProfile(player);
             if (activeProfile != null && activeProfile.getOwnedChunks().contains(toPos) && activeProfile.isOwner(playerId)) {
-                if (claimManager.unclaimChunk(toChunk)) {
+                if (claimManager.unclaimChunk(to.getChunk())) {
                     int count = activeProfile.getOwnedChunks().size();
                     int limit = claimManager.getClaimLimit(player);
                     player.sendMessage(configManager.getMessage("chunk-unclaimed",
@@ -316,6 +313,7 @@ public class EventListener implements Listener {
     public void cleanupPlayer(UUID playerId) {
         lastChunkMap.remove(playerId);
         lastActionBarMap.remove(playerId);
+        lastActionBarComponentMap.remove(playerId);
         lastClaimStatusMap.remove(playerId);
         lastPlayerStatusMap.remove(playerId);
         chatNotifyPreferences.remove(playerId);
@@ -338,6 +336,7 @@ public class EventListener implements Listener {
         // Remove cached state to force full recomputation on next periodic tick
         lastChunkMap.remove(playerId);
         lastActionBarMap.remove(playerId);
+        lastActionBarComponentMap.remove(playerId);
         lastClaimStatusMap.remove(playerId);
         lastPlayerStatusMap.remove(playerId);
     }
@@ -352,7 +351,7 @@ public class EventListener implements Listener {
         if (player == null || !player.isOnline() || bannedFrom == null) return;
 
         FoliaScheduler.runForPlayer(plugin, player, () -> {
-            ChunkPosition current = new ChunkPosition(player.getLocation().getChunk());
+            ChunkPosition current = new ChunkPosition(player.getLocation());
 
             // Already outside? Nothing to do.
             if (!bannedFrom.ownsChunk(current)) {
@@ -372,8 +371,12 @@ public class EventListener implements Listener {
                 int blockZ = (target.z() << 4) + 8;
                 FoliaScheduler.runAtLocation(plugin,
                         new org.bukkit.Location(world, blockX + 0.5, 0, blockZ + 0.5), () -> {
-                    int blockY = world.getHighestBlockYAt(blockX, blockZ);
-                    org.bukkit.Location safeLoc = new org.bukkit.Location(world, blockX + 0.5, blockY + 1.0, blockZ + 0.5);
+                    org.bukkit.Location safeLoc = org.ayosynk.landClaimPlugin.util.SafeTeleportUtil
+                            .findSafeLocationInChunk(world, target);
+                    if (safeLoc == null) {
+                        player.sendMessage(configManager.getMessage("banned-no-escape"));
+                        return;
+                    }
                     player.teleportAsync(safeLoc).thenAccept(success -> {
                         if (success) {
                             player.sendMessage(configManager.getMessage("banned-teleported-out",

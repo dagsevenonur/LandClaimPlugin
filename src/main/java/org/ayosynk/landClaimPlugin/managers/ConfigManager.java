@@ -322,7 +322,11 @@ public class ConfigManager {
         if (lang.isEmpty()) {
             lang = "en-US";
         }
-        File localeFile = new File(plugin.getDataFolder(), "locales/messages_" + lang + ".yml");
+        String resourcePath = "locales/messages_" + lang + ".yml";
+        File localeFile = new File(plugin.getDataFolder(), resourcePath);
+        if (!localeFile.exists() && plugin.getResource(resourcePath) != null) {
+            plugin.saveResource(resourcePath, false);
+        }
         this.messagesConfig = eu.okaeri.configs.ConfigManager.create(MessagesConfig.class, (it) -> {
             it.withConfigurer(new YamlBukkitConfigurer(), new SerdesBukkit());
             it.withBindFile(localeFile);
@@ -335,6 +339,7 @@ public class ConfigManager {
         pluginConfig.load();
         loadMessagesConfig();
         mainMenuConfig.load();
+        profileSelectorConfig.load();
         claimSettingsConfig.load();
         visitorSettingsConfig.load();
         trustManagementConfig.load();
@@ -345,6 +350,7 @@ public class ConfigManager {
         warpManagementConfig.load();
         warpControlPanelConfig.load();
         warpChangeIconConfig.load();
+        publicWarpsConfig.load();
         allyManagementConfig.load();
         allyControlPanelConfig.load();
         allyPremissionsConfig.load();
@@ -608,28 +614,42 @@ public class ConfigManager {
         return getRawMessageString(key);
     }
 
-    private String getRawMessageString(String key) {
-        try {
-            // Convert kebab-case to camelCase if needed
-            String camelCaseKey = key;
-            if (key.contains("-")) {
-                StringBuilder sb = new StringBuilder();
-                boolean nextUpper = false;
-                for (char c : key.toCharArray()) {
-                    if (c == '-') {
-                        nextUpper = true;
-                    } else if (nextUpper) {
-                        sb.append(Character.toUpperCase(c));
-                        nextUpper = false;
-                    } else {
-                        sb.append(c);
-                    }
-                }
-                camelCaseKey = sb.toString();
-            }
+    private final java.util.Map<String, java.lang.reflect.Field> messageFieldCache = new java.util.concurrent.ConcurrentHashMap<>();
 
-            var field = messagesConfig.getClass().getField(camelCaseKey);
-            return (String) field.get(messagesConfig);
+    private String getRawMessageString(String key) {
+        if (key == null || messagesConfig == null) {
+            return "<red>Message not found: " + key;
+        }
+        try {
+            java.lang.reflect.Field field = messageFieldCache.computeIfAbsent(key, k -> {
+                String camelCaseKey = k;
+                if (k.contains("-")) {
+                    StringBuilder sb = new StringBuilder(k.length());
+                    boolean nextUpper = false;
+                    for (int i = 0; i < k.length(); i++) {
+                        char c = k.charAt(i);
+                        if (c == '-') {
+                            nextUpper = true;
+                        } else if (nextUpper) {
+                            sb.append(Character.toUpperCase(c));
+                            nextUpper = false;
+                        } else {
+                            sb.append(c);
+                        }
+                    }
+                    camelCaseKey = sb.toString();
+                }
+                try {
+                    return messagesConfig.getClass().getField(camelCaseKey);
+                } catch (NoSuchFieldException e) {
+                    return null;
+                }
+            });
+            if (field == null) {
+                return "<red>Message not found: " + key;
+            }
+            Object val = field.get(messagesConfig);
+            return val != null ? (String) val : "<red>Message not found: " + key;
         } catch (Exception e) {
             return "<red>Message not found: " + key;
         }

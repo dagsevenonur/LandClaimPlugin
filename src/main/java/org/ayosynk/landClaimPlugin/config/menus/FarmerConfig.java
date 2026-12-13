@@ -6,13 +6,19 @@ import eu.okaeri.configs.annotation.Header;
 
 import java.util.List;
 
-@Header("Farmer (Çiftçi) GUI Configuration")
+@Header("Farmer GUI Configuration")
 @Header("Materials must be valid Bukkit Material enum names.")
 @Header("Names and lore support MiniMessage formatting")
 public class FarmerConfig extends OkaeriConfig {
 
-    public String title = "Çiftçi Deposu: {claim_name}";
-    public String purchaseTitle = "Çiftçi Satın Al: {claim_name}";
+    public String title = "Farmer Storage: {claim_name}";
+    public String purchaseTitle = "Purchase Farmer: {claim_name}";
+    public String withdrawAmountTitle = "Withdraw Amount";
+    public String statusActive = "<green>Active";
+    public String statusDisabled = "<red>Disabled";
+    public String notPlacedLabel = "Not Placed";
+    public String upgradeConfirmTitle = "<gold>Upgrade to Tier <level> (<yellow><cost></yellow>)?";
+    public String sellAllConfirmTitle = "<gold>Sell all stored items (<yellow><total_value></yellow>)?";
 
     @Comment("Filler 1 (Primary filler)")
     public ItemConfig filler1 = new ItemConfig("WHITE_STAINED_GLASS_PANE", " ", List.of());
@@ -26,145 +32,145 @@ public class FarmerConfig extends OkaeriConfig {
     @Comment("Purchase Info Icon (shown on the purchase screen)")
     public ItemConfig purchaseInfo = new ItemConfig(
             "HAY_BLOCK",
-            "<gold><bold>Claim Çiftçisi</bold></gold>",
+            "<gold><bold>Claim Farmer</bold></gold>",
             List.of(
-                    "<gray>Claim sınırları içindeki farmlardan düşen",
-                    "<gray>eşyaları otomatik olarak depolar!",
+                    "<gray>Automatically collects and stores",
+                    "<gray>farm drops inside your claim boundaries!",
                     "",
-                    "<gray>Açılış Ücreti: <gold><cost>",
-                    "<gray>Başlangıç Depo Limiti: <aqua><limit> <gray>(eşya başı)",
-                    "<gray>Maksimum Kademe: <yellow><max_level>",
+                    "<gray>Unlock Cost: <gold><cost>",
+                    "<gray>Initial Storage Limit: <aqua><limit> <gray>(per item)",
+                    "<gray>Maximum Tier: <yellow><max_level>",
                     "",
-                    "<yellow>Çiftçi, bulunduğun konuma NPC olarak yerleştirilir."));
+                    "<yellow>The Farmer NPC will be placed at your location."));
 
     @Comment("Confirm Purchase Button")
     public ItemConfig purchaseButton = new ItemConfig(
             "EMERALD_BLOCK",
-            "<green><bold>Çiftçiyi Satın Al</bold></green>",
+            "<green><bold>Purchase Farmer</bold></green>",
             List.of(
-                    "<gray>Fiyat: <gold><cost>",
-                    "<gray>Bakiyen: <yellow><balance>",
+                    "<gray>Price: <gold><cost>",
+                    "<gray>Your Balance: <yellow><balance>",
                     "",
-                    "<green>Satın almak için tıkla!"));
+                    "<green>Click to purchase!"));
 
     @Comment("Previous Page Button")
     public ItemConfig previousPage = new ItemConfig(
             "ARROW",
-            "<yellow>Önceki Sayfa",
-            List.of("<gray>Bir önceki sayfaya git."));
+            "<yellow>Previous Page",
+            List.of("<gray>Go to the previous page."));
 
     @Comment("Next Page Button")
     public ItemConfig nextPage = new ItemConfig(
             "ARROW",
-            "<yellow>Sonraki Sayfa",
-            List.of("<gray>Bir sonraki sayfaya git."));
+            "<yellow>Next Page",
+            List.of("<gray>Go to the next page."));
 
     @Comment("Filter Button (Show All vs Only Stored Items)")
     public ItemConfig filterAll = new ItemConfig(
             "HOPPER",
-            "<aqua>Filtre: <white>Tüm Eşyalar",
+            "<aqua>Filter: <white>All Items",
             List.of(
-                    "<gray>Tüm toplanabilir eşyalar gösteriliyor.",
-                    "<yellow>Sadece depodakileri görmek için tıkla."));
+                    "<gray>Showing all collectable items.",
+                    "<yellow>Click to show stored items only."));
 
     public ItemConfig filterStored = new ItemConfig(
             "HOPPER",
-            "<aqua>Filtre: <green>Sadece Depodakiler",
+            "<aqua>Filter: <green>Stored Only",
             List.of(
-                    "<gray>Yalnızca depoda bulunan eşyalar gösteriliyor.",
-                    "<yellow>Tüm eşyaları görmek için tıkla."));
+                    "<gray>Showing only items currently in storage.",
+                    "<yellow>Click to show all items."));
 
     @Comment("Toggle Active/Disabled Button")
     public ItemConfig toggleEnabled = new ItemConfig(
             "LIME_DYE",
-            "<green>Çiftçi Durumu: <bold>Aktif</bold>",
+            "<green>Farmer Status: <bold>Active</bold>",
             List.of(
-                    "<gray>Çiftçi şu anda farm eşyalarını topluyor.",
-                    "<yellow>Devre dışı bırakmak için tıkla."));
+                    "<gray>The Farmer is actively collecting farm drops.",
+                    "<yellow>Click to disable."));
 
     public ItemConfig toggleDisabled = new ItemConfig(
             "GRAY_DYE",
-            "<red>Çiftçi Durumu: <bold>Devre Dışı</bold>",
+            "<red>Farmer Status: <bold>Disabled</bold>",
             List.of(
-                    "<gray>Çiftçi şu anda eşya toplamıyor.",
-                    "<yellow>Etkinleştirmek için tıkla."));
+                    "<gray>The Farmer is not collecting items right now.",
+                    "<yellow>Click to enable."));
 
     @Comment("Upgrade Level Button")
     public ItemConfig upgrade = new ItemConfig(
             "EXPERIENCE_BOTTLE",
-            "<gold><bold>Depoyu Yükselt</bold></gold>",
+            "<gold><bold>Upgrade Storage</bold></gold>",
             List.of(
-                    "<gray>Mevcut Kademe: <aqua><level><gray>/<aqua><max_level>",
-                    "<gray>Mevcut Limit: <yellow><limit> <gray>(eşya başı)",
-                    "<gray>Sonraki Limit: <green><next_limit> <gray>(eşya başı)",
-                    "<gray>Yükseltme Ücreti: <gold><upgrade_cost>",
+                    "<gray>Current Tier: <aqua><level><gray>/<aqua><max_level>",
+                    "<gray>Current Limit: <yellow><limit> <gray>(per item)",
+                    "<gray>Next Limit: <green><next_limit> <gray>(per item)",
+                    "<gray>Upgrade Cost: <gold><upgrade_cost>",
                     "",
-                    "<green>Yükseltmek için tıkla!"));
+                    "<green>Click to upgrade!"));
 
     public ItemConfig upgradeMax = new ItemConfig(
             "NETHER_STAR",
-            "<gold><bold>Maksimum Kademe</bold></gold>",
+            "<gold><bold>Maximum Tier</bold></gold>",
             List.of(
-                    "<gray>Mevcut Kademe: <aqua><level><gray>/<aqua><max_level>",
-                    "<gray>Depo Limiti: <yellow><limit> <gray>(eşya başı)",
+                    "<gray>Current Tier: <aqua><level><gray>/<aqua><max_level>",
+                    "<gray>Storage Limit: <yellow><limit> <gray>(per item)",
                     "",
-                    "<green>Çiftçin en yüksek seviyede!"));
+                    "<green>Your Farmer is at the highest tier!"));
 
     @Comment("Sell All Button (disabled while sellEnabled is false)")
     public ItemConfig sellAllDisabled = new ItemConfig(
             "BARRIER",
-            "<red>Tümünü Sat <gray>(Kapalı)",
+            "<red>Sell All <gray>(Disabled)",
             List.of(
-                    "<gray>Otomatik satış özelliği",
-                    "<red>şu anda devre dışı."));
+                    "<gray>Selling stored items is",
+                    "<red>currently disabled."));
 
     public ItemConfig sellAllEnabled = new ItemConfig(
             "GOLD_INGOT",
-            "<gold><bold>Tümünü Sat</bold></gold>",
+            "<gold><bold>Sell All</bold></gold>",
             List.of(
-                    "<gray>Depodaki satılabilir tüm eşyaları sat.",
-                    "<gray>Tahmini Gelir: <gold><total_value>",
+                    "<gray>Sell all sellable items in storage.",
+                    "<gray>Estimated Value: <gold><total_value>",
                     "",
-                    "<yellow>Satmak için tıkla!"));
+                    "<yellow>Click to sell!"));
 
     @Comment("Relocate NPC Button")
     public ItemConfig relocate = new ItemConfig(
             "COMPASS",
-            "<aqua>Çiftçiyi Buraya Taşı",
+            "<aqua>Relocate Farmer Here",
             List.of(
-                    "<gray>Çiftçi NPC'sini şu an bulunduğun",
-                    "<gray>konuma taşır.",
-                    "<gray>Mevcut Konum: <white><location>"));
+                    "<gray>Moves the Farmer NPC to your",
+                    "<gray>current position.",
+                    "<gray>Current Location: <white><location>"));
 
     @Comment("Farmer Info Button")
     public ItemConfig info = new ItemConfig(
             "BOOK",
-            "<gold>Çiftçi Bilgisi",
+            "<gold>Farmer Info",
             List.of(
-                    "<gray>Durum: <status>",
-                    "<gray>Kademe: <aqua><level><gray>/<aqua><max_level>",
-                    "<gray>Eşya Başı Limit: <yellow><limit>",
-                    "<gray>Toplam Depolanan: <white><total_items>",
-                    "<gray>Konum: <white><location>"));
+                    "<gray>Status: <status>",
+                    "<gray>Tier: <aqua><level><gray>/<aqua><max_level>",
+                    "<gray>Per-Item Limit: <yellow><limit>",
+                    "<gray>Total Stored: <white><total_items>",
+                    "<gray>Location: <white><location>"));
 
     @Comment("Back Button")
     public ItemConfig back = new ItemConfig(
             "SPECTRAL_ARROW",
-            "<red>Geri",
-            List.of("<gray>Claim Ana Menüsüne dön."));
+            "<red>Back",
+            List.of("<gray>Return to the Claim Main Menu."));
 
     @Comment("Lore template for each item in the Farmer storage GUI")
     public List<String> itemLore = List.of(
-            "<gray>Depolanan: <white><amount><gray>/<yellow><limit> <dark_gray>(<percent>%)",
+            "<gray>Stored: <white><amount><gray>/<yellow><limit> <dark_gray>(<percent>%)",
             "<progress_bar>",
             "",
-            "<green>Sol Tık: <gray>1 Stack (64) çek",
-            "<aqua>Sağ Tık: <gray>Özel miktar çek",
-            "<yellow>Shift + Sol Tık: <gray>Hepsini çek",
+            "<green>Left-Click: <gray>Withdraw 1 Stack (64)",
+            "<aqua>Right-Click: <gray>Withdraw custom amount",
+            "<yellow>Shift + Left-Click: <gray>Withdraw all",
             "<sell_line>");
 
-    public String sellLineDisabled = "<dark_gray>Shift + Sağ Tık: <red>Satış Kapalı";
-    public String sellLineEnabled = "<gold>Shift + Sağ Tık: <gray>Sat (<gold><unit_price><gray>/adet)";
+    public String sellLineDisabled = "<dark_gray>Shift + Right-Click: <red>Selling Disabled";
+    public String sellLineEnabled = "<gold>Shift + Right-Click: <gray>Sell (<gold><unit_price><gray>/each)";
 
     public static class ItemConfig extends OkaeriConfig {
         public String material;

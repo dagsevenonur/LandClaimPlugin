@@ -1,39 +1,38 @@
 package org.ayosynk.landClaimPlugin.util;
 
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.ayosynk.landClaimPlugin.LandClaimPlugin;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
- * Reflection-based helper for sending Geyser forms to Bedrock players.
- *
- * <p>Geyser 2.x exposes its form API under {@code org.geysermc.geyser.api.*}. We resolve the
- * classes lazily on first use so this plugin does <em>not</em> need a hard runtime dependency
- * on Geyser — it will simply report {@link #isAvailable()} as {@code false} when Geyser is
- * not installed, and callers should fall back to their Java-only path.</p>
- *
- * <p>Supported forms:</p>
- * <ul>
- *   <li>{@link #sendCustomFormTextInput} — text field on a native Bedrock form
- *       (replaces the chat-prompt fallback used by {@code AnvilInputGUI}).</li>
- *   <li>{@link #sendSimpleForm} — buttons-only form for menu-style choices.</li>
- *   <li>{@link #sendModalForm} — two-button (yes/no) confirmation dialog.</li>
- * </ul>
+ * Reflection-based helper for sending Bedrock forms via Geyser 2.x / Floodgate 2.x
+ * Cumulus API ({@code org.geysermc.cumulus.form.*}) without a hard compile/runtime dependency.
  */
 public final class GeyserFormHelper {
 
-    private static boolean initialized = false;
-    private static boolean available = false;
+    private static final MiniMessage MM = MiniMessage.miniMessage();
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
-    // Cached reflection handles for Geyser 2.x API.
-    private static Object geyserApiInstance = null;
+    private static volatile boolean initialized = false;
+    private static volatile boolean available = false;
+
+    // Cached reflection handles
+    private static Object senderApiInstance = null; // GeyserApi or FloodgateApi
     private static Class<?> formClass = null;
     private static Class<?> simpleFormClass = null;
     private static Class<?> customFormClass = null;
     private static Class<?> modalFormClass = null;
+    private static Class<?> customResponseClass = null;
+    private static Class<?> simpleResponseClass = null;
+    private static Class<?> modalResponseClass = null;
 
     private GeyserFormHelper() {}
 
@@ -41,46 +40,49 @@ public final class GeyserFormHelper {
         if (initialized) return;
         initialized = true;
 
-        // Try Geyser 2.x API first.
-        try {
-            Class<?> apiClass = Class.forName("org.geysermc.geyser.api.GeyserApi");
-            Method apiMethod = apiClass.getMethod("api");
-            geyserApiInstance = apiMethod.invoke(null);
-            if (geyserApiInstance == null) {
-                return;
-            }
-
-            formClass = tryLoad("org.geysermc.geyser.api.form.Form");
-            simpleFormClass = tryLoad("org.geysermc.geyser.api.form.SimpleForm");
-            customFormClass = tryLoad("org.geysermc.geyser.api.form.CustomForm");
-            modalFormClass = tryLoad("org.geysermc.geyser.api.form.ModalForm");
-
-            // Require at least one form type to consider the API usable.
-            available = simpleFormClass != null || customFormClass != null || modalFormClass != null;
-        } catch (Throwable ignored) {
-            // Geyser 2.x not available.
+        // 1. Resolve API sender: prefer GeyserApi 2.x, fallback to FloodgateApi 2.x
+        senderApiInstance = tryInvokeStatic("org.geysermc.geyser.api.GeyserApi", "api");
+        if (senderApiInstance == null) {
+            senderApiInstance = tryInvokeStatic("org.geysermc.floodgate.api.FloodgateApi", "getInstance");
+        }
+        if (senderApiInstance == null) {
+            senderApiInstance = tryInvokeStatic("org.geysermc.geyser.spigot.GeyserSpigotPlugin", "getInstance");
+        }
+        if (senderApiInstance == null) {
+            return;
         }
 
-        // Fall back to Geyser-Spigot 1.x if 2.x didn't resolve. Same class names, but
-        // loaded through the Spigot plugin classloader to avoid linkage issues.
-        if (!available) {
-            try {
-                Class<?> spigotApi = Class.forName("org.geysermc.geyser.spigot.GeyserSpigotPlugin");
-                Method getInstance = spigotApi.getMethod("getInstance");
-                geyserApiInstance = getInstance.invoke(null);
-                if (geyserApiInstance == null) {
-                    return;
-                }
+        // 2. Resolve Cumulus 2.x form classes (standard for Geyser 2.x / Floodgate 2.x)
+        formClass = tryLoad("org.geysermc.cumulus.form.Form");
+        simpleFormClass = tryLoad("org.geysermc.cumulus.form.SimpleForm");
+        customFormClass = tryLoad("org.geysermc.cumulus.form.CustomForm");
+        modalFormClass = tryLoad("org.geysermc.cumulus.form.ModalForm");
+        customResponseClass = tryLoad("org.geysermc.cumulus.response.CustomFormResponse");
+        simpleResponseClass = tryLoad("org.geysermc.cumulus.response.SimpleFormResponse");
+        modalResponseClass = tryLoad("org.geysermc.cumulus.response.ModalFormResponse");
 
-                formClass = tryLoad("org.geysermc.geyser.spigot.form.Form");
-                simpleFormClass = tryLoad("org.geysermc.geyser.spigot.form.SimpleForm");
-                customFormClass = tryLoad("org.geysermc.geyser.spigot.form.CustomForm");
-                modalFormClass = tryLoad("org.geysermc.geyser.spigot.form.ModalForm");
+        // 3. Fallback to legacy Cumulus 1.x / Geyser form packages if 2.x isn't present
+        if (formClass == null) {
+            formClass = tryLoad("org.geysermc.cumulus.Form");
+            simpleFormClass = tryLoad("org.geysermc.cumulus.SimpleForm");
+            customFormClass = tryLoad("org.geysermc.cumulus.CustomForm");
+            modalFormClass = tryLoad("org.geysermc.cumulus.ModalForm");
+            customResponseClass = tryLoad("org.geysermc.cumulus.response.CustomFormResponse");
+            simpleResponseClass = tryLoad("org.geysermc.cumulus.response.SimpleFormResponse");
+            modalResponseClass = tryLoad("org.geysermc.cumulus.response.ModalFormResponse");
+        }
 
-                available = simpleFormClass != null || customFormClass != null || modalFormClass != null;
-            } catch (Throwable ignored) {
-                // Geyser not installed or form API not available in this version.
-            }
+        available = formClass != null
+                && (simpleFormClass != null || customFormClass != null || modalFormClass != null);
+    }
+
+    private static Object tryInvokeStatic(String className, String methodName) {
+        try {
+            Class<?> cls = Class.forName(className);
+            Method m = cls.getMethod(methodName);
+            return m.invoke(null);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -93,7 +95,7 @@ public final class GeyserFormHelper {
     }
 
     /**
-     * @return {@code true} if a Geyser form API was successfully resolved at runtime.
+     * @return {@code true} if a Geyser/Floodgate Cumulus form API was successfully resolved at runtime.
      */
     public static boolean isAvailable() {
         init();
@@ -101,11 +103,17 @@ public final class GeyserFormHelper {
     }
 
     /**
-     * Convenience: {@code true} when both Geyser forms are available and the player is
-     * a Bedrock player. Callers should use this to decide whether to take the form path
-     * or the Java-only path.
+     * Returns {@code true} only when {@code config.geyserForms} is enabled, a Geyser/Floodgate
+     * form API is available, and the target player is a Bedrock player.
      */
     public static boolean shouldUseForms(Player player) {
+        if (player == null) return false;
+        LandClaimPlugin plugin = LandClaimPlugin.getInstance();
+        if (plugin != null && plugin.getConfigManager() != null
+                && plugin.getConfigManager().getPluginConfig() != null
+                && !plugin.getConfigManager().getPluginConfig().geyserForms) {
+            return false;
+        }
         return isAvailable() && GeyserHelper.isBedrockPlayer(player);
     }
 
@@ -113,168 +121,154 @@ public final class GeyserFormHelper {
     // CustomForm (text input)
     // ---------------------------------------------------------------------
 
-    /**
-     * Send a CustomForm with a single text input field. The response is delivered to
-     * {@code onResponse} with the entered text, or {@code null} if the player closed
-     * the form.
-     *
-     * <p>If Geyser forms are not available, {@code onResponse} is invoked synchronously
-     * with {@code null}.</p>
-     */
     public static void sendCustomFormTextInput(Player player, String title, String content,
                                                 String label, String defaultText,
                                                 Consumer<String> onResponse) {
-        if (!isAvailable() || customFormClass == null) {
+        if (!isAvailable() || customFormClass == null || player == null || !player.isOnline()) {
             safeAccept(onResponse, null);
             return;
         }
-        if (player == null || !player.isOnline()) {
-            safeAccept(onResponse, null);
-            return;
-        }
+
+        AtomicBoolean completed = new AtomicBoolean(false);
+        Consumer<String> once = val -> {
+            if (completed.compareAndSet(false, true)) {
+                safeAccept(onResponse, val);
+            }
+        };
 
         try {
             Object builder = customFormClass.getMethod("builder").invoke(null);
+            invokeIfPresent(builder, "title", String.class, toBedrockText(title));
+            if (content != null && !content.isEmpty()) {
+                invokeIfPresent(builder, "label", String.class, toBedrockText(content));
+            }
 
-            invokeIfPresent(builder, "title", String.class, title);
-            invokeIfPresent(builder, "content", String.class, content);
-            invokeIfPresent(builder, "label", String.class, title);
+            String cleanLabel = toBedrockText(label);
+            String safeDefault = defaultText != null ? defaultText : "";
 
-            // CustomForm.Builder.input(String label, String defaultValue) (2.x) — may
-            // also be input(String, String, String) with a placeholder. Try the
-            // 2-arg variant first, fall back to 3-arg if needed.
-            Method inputMethod = findMethod(builder.getClass(), "input", String.class, String.class);
-            if (inputMethod == null) {
-                inputMethod = findMethod(builder.getClass(), "input", String.class, String.class, String.class);
-                if (inputMethod != null) {
-                    inputMethod.invoke(builder, label, defaultText != null ? defaultText : "", "");
-                }
+            // Cumulus 2.x: input(String text, String placeholder, String defaultText)
+            Method input3 = findMethod(builder.getClass(), "input", String.class, String.class, String.class);
+            if (input3 != null) {
+                input3.invoke(builder, cleanLabel, "", safeDefault);
             } else {
-                inputMethod.invoke(builder, label, defaultText != null ? defaultText : "");
+                Method input2 = findMethod(builder.getClass(), "input", String.class, String.class);
+                if (input2 != null) {
+                    input2.invoke(builder, cleanLabel, safeDefault);
+                }
             }
 
-            // Set response handler. CustomFormResponse has input(int index) or input(String label).
-            Class<?> responseClass = tryLoad("org.geysermc.geyser.api.form.response.CustomFormResponse");
-            if (responseClass == null) {
-                responseClass = tryLoad("org.geysermc.geyser.spigot.form.response.CustomFormResponse");
-            }
-            final Class<?> finalResponseClass = responseClass;
             Consumer<Object> responseHandler = response -> {
                 try {
-                    Object value = null;
-                    if (finalResponseClass != null) {
-                        Method byIndex = findMethod(finalResponseClass, "input", int.class);
-                        if (byIndex != null) {
-                            value = byIndex.invoke(response, 0);
-                        } else {
-                            Method byLabel = findMethod(finalResponseClass, "input", String.class);
-                            if (byLabel != null) {
-                                value = byLabel.invoke(response, label);
-                            }
-                        }
-                    }
-                    safeAccept(onResponse, value == null ? null : value.toString());
+                    Object value = extractCustomInput(response, cleanLabel);
+                    once.accept(value == null ? null : value.toString());
                 } catch (Throwable t) {
-                    safeAccept(onResponse, null);
+                    once.accept(null);
                 }
             };
+
             invokeIfPresent(builder, "validResultHandler", Consumer.class, responseHandler);
-            invokeIfPresent(builder, "closedHandler", Runnable.class, (Runnable) () -> safeAccept(onResponse, null));
+            Runnable closed = () -> once.accept(null);
+            if (!invokeIfPresent(builder, "closedOrInvalidResultHandler", Runnable.class, closed)) {
+                invokeIfPresent(builder, "closedHandler", Runnable.class, closed);
+            }
 
             Object form = builder.getClass().getMethod("build").invoke(builder);
-
-            // Send via Form#send(Player) (2.x) or via the API instance (older).
-            Method sendMethod = findMethod(formClass, "send", Player.class);
-            if (sendMethod != null) {
-                sendMethod.invoke(form, player);
-            } else {
-                Method apiSend = findMethod(geyserApiInstance.getClass(), "sendForm", Player.class, formClass);
-                if (apiSend != null) {
-                    apiSend.invoke(geyserApiInstance, player, form);
-                } else {
-                    safeAccept(onResponse, null);
-                }
+            if (!dispatchForm(player, form)) {
+                once.accept(null);
             }
         } catch (Throwable t) {
-            safeAccept(onResponse, null);
+            once.accept(null);
         }
+    }
+
+    private static Object extractCustomInput(Object response, String label) throws Exception {
+        Class<?> cls = customResponseClass != null ? customResponseClass : response.getClass();
+        // Cumulus 2.x standard: asInput(int index)
+        Method asInput = findMethod(cls, "asInput", int.class);
+        if (asInput != null) {
+            return asInput.invoke(response, 0);
+        }
+        // Fallback: next()
+        Method next = findMethod(cls, "next");
+        if (next != null) {
+            return next.invoke(response);
+        }
+        // Legacy fallback: input(int) or input(String)
+        Method byIndex = findMethod(cls, "input", int.class);
+        if (byIndex != null) {
+            return byIndex.invoke(response, 0);
+        }
+        Method byLabel = findMethod(cls, "input", String.class);
+        if (byLabel != null) {
+            return byLabel.invoke(response, label);
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------------
     // SimpleForm (buttons)
     // ---------------------------------------------------------------------
 
-    /**
-     * Send a SimpleForm with a list of buttons. {@code onResponse} is called with the
-     * index of the clicked button, or {@code -1} if the form was closed.
-     */
     public static void sendSimpleForm(Player player, String title, String content,
                                        List<String> buttonLabels, IntConsumer onResponse) {
-        if (!isAvailable() || simpleFormClass == null) {
+        if (!isAvailable() || simpleFormClass == null || player == null || !player.isOnline()) {
             safeAcceptInt(onResponse, -1);
             return;
         }
-        if (player == null || !player.isOnline()) {
-            safeAcceptInt(onResponse, -1);
-            return;
-        }
+
+        AtomicBoolean completed = new AtomicBoolean(false);
+        IntConsumer once = val -> {
+            if (completed.compareAndSet(false, true)) {
+                safeAcceptInt(onResponse, val);
+            }
+        };
 
         try {
             Object builder = simpleFormClass.getMethod("builder").invoke(null);
-            invokeIfPresent(builder, "title", String.class, title);
-            invokeIfPresent(builder, "content", String.class, content);
+            invokeIfPresent(builder, "title", String.class, toBedrockText(title));
+            if (content != null && !content.isEmpty()) {
+                invokeIfPresent(builder, "content", String.class, toBedrockText(content));
+            }
 
-            // Add buttons. The 2.x API uses button(String label). Some forks accept
-            // button(String label, String url/icon) — we ignore the extra parameter.
-            for (String label : buttonLabels) {
-                Method buttonMethod = findMethod(builder.getClass(), "button", String.class);
-                if (buttonMethod != null) {
-                    buttonMethod.invoke(builder, label);
+            Method buttonMethod = findMethod(builder.getClass(), "button", String.class);
+            if (buttonMethod != null && buttonLabels != null) {
+                for (String label : buttonLabels) {
+                    buttonMethod.invoke(builder, toBedrockText(label));
                 }
             }
 
-            Class<?> responseClass = tryLoad("org.geysermc.geyser.api.form.response.SimpleFormResponse");
-            if (responseClass == null) {
-                responseClass = tryLoad("org.geysermc.geyser.spigot.form.response.SimpleFormResponse");
-            }
-            final Class<?> finalResponseClass = responseClass;
             Consumer<Object> responseHandler = response -> {
                 try {
                     int clicked = -1;
-                    if (finalResponseClass != null) {
-                        Method getter = findMethod(finalResponseClass, "clickedButtonId");
-                        if (getter == null) {
-                            getter = findMethod(finalResponseClass, "clickedButton");
-                        }
-                        if (getter != null) {
-                            Object result = getter.invoke(response);
-                            if (result instanceof Number) {
-                                clicked = ((Number) result).intValue();
-                            }
+                    Class<?> cls = simpleResponseClass != null ? simpleResponseClass : response.getClass();
+                    Method getter = findMethod(cls, "clickedButtonId");
+                    if (getter == null) {
+                        getter = findMethod(cls, "clickedButton");
+                    }
+                    if (getter != null) {
+                        Object result = getter.invoke(response);
+                        if (result instanceof Number num) {
+                            clicked = num.intValue();
                         }
                     }
-                    safeAcceptInt(onResponse, clicked);
+                    once.accept(clicked);
                 } catch (Throwable t) {
-                    safeAcceptInt(onResponse, -1);
+                    once.accept(-1);
                 }
             };
+
             invokeIfPresent(builder, "validResultHandler", Consumer.class, responseHandler);
-            invokeIfPresent(builder, "closedHandler", Runnable.class, (Runnable) () -> safeAcceptInt(onResponse, -1));
+            Runnable closed = () -> once.accept(-1);
+            if (!invokeIfPresent(builder, "closedOrInvalidResultHandler", Runnable.class, closed)) {
+                invokeIfPresent(builder, "closedHandler", Runnable.class, closed);
+            }
 
             Object form = builder.getClass().getMethod("build").invoke(builder);
-            Method sendMethod = findMethod(formClass, "send", Player.class);
-            if (sendMethod != null) {
-                sendMethod.invoke(form, player);
-            } else {
-                Method apiSend = findMethod(geyserApiInstance.getClass(), "sendForm", Player.class, formClass);
-                if (apiSend != null) {
-                    apiSend.invoke(geyserApiInstance, player, form);
-                } else {
-                    safeAcceptInt(onResponse, -1);
-                }
+            if (!dispatchForm(player, form)) {
+                once.accept(-1);
             }
         } catch (Throwable t) {
-            safeAcceptInt(onResponse, -1);
+            once.accept(-1);
         }
     }
 
@@ -282,95 +276,145 @@ public final class GeyserFormHelper {
     // ModalForm (yes/no)
     // ---------------------------------------------------------------------
 
-    /**
-     * Send a ModalForm confirmation dialog with two buttons. {@code onResponse} is called
-     * with {@code true} if the player confirmed, {@code false} if they denied, or
-     * {@code false} if the form was closed.
-     */
     public static void sendModalForm(Player player, String title, String content,
                                       String confirmText, String denyText,
                                       Consumer<Boolean> onResponse) {
-        if (!isAvailable() || modalFormClass == null) {
+        if (!isAvailable() || modalFormClass == null || player == null || !player.isOnline()) {
             safeAccept(onResponse, Boolean.FALSE);
             return;
         }
-        if (player == null || !player.isOnline()) {
-            safeAccept(onResponse, Boolean.FALSE);
-            return;
-        }
+
+        AtomicBoolean completed = new AtomicBoolean(false);
+        Consumer<Boolean> once = val -> {
+            if (completed.compareAndSet(false, true)) {
+                safeAccept(onResponse, val);
+            }
+        };
 
         try {
             Object builder = modalFormClass.getMethod("builder").invoke(null);
-            invokeIfPresent(builder, "title", String.class, title);
-            invokeIfPresent(builder, "content", String.class, content);
+            invokeIfPresent(builder, "title", String.class, toBedrockText(title));
+            invokeIfPresent(builder, "content", String.class, toBedrockText(content));
 
-            // 2.x uses confirmButton(String) and denyButton(String). Some forks use
-            // button1/button2 — we try both naming conventions.
-            invokeIfPresent(builder, "confirmButton", String.class, confirmText);
-            invokeIfPresent(builder, "denyButton", String.class, denyText);
-            invokeIfPresent(builder, "button1", String.class, confirmText);
-            invokeIfPresent(builder, "button2", String.class, denyText);
+            String cleanConfirm = toBedrockText(confirmText);
+            String cleanDeny = toBedrockText(denyText);
 
-            Class<?> responseClass = tryLoad("org.geysermc.geyser.api.form.response.ModalFormResponse");
-            if (responseClass == null) {
-                responseClass = tryLoad("org.geysermc.geyser.spigot.form.response.ModalFormResponse");
+            // Cumulus 2.x uses button1(String) and button2(String)
+            if (!invokeIfPresent(builder, "button1", String.class, cleanConfirm)) {
+                invokeIfPresent(builder, "confirmButton", String.class, cleanConfirm);
             }
-            final Class<?> finalResponseClass = responseClass;
+            if (!invokeIfPresent(builder, "button2", String.class, cleanDeny)) {
+                invokeIfPresent(builder, "denyButton", String.class, cleanDeny);
+            }
+
             Consumer<Object> responseHandler = response -> {
                 try {
-                    boolean confirmed = false;
-                    if (finalResponseClass != null) {
-                        Method getter = findMethod(finalResponseClass, "confirmed");
-                        if (getter == null) {
-                            getter = findMethod(finalResponseClass, "result");
-                        }
-                        if (getter != null) {
-                            Object result = getter.invoke(response);
-                            if (result instanceof Boolean) {
-                                confirmed = (Boolean) result;
-                            }
-                        }
-                    }
-                    safeAccept(onResponse, confirmed);
+                    boolean confirmed = extractModalConfirmed(response);
+                    once.accept(confirmed);
                 } catch (Throwable t) {
-                    safeAccept(onResponse, Boolean.FALSE);
+                    once.accept(Boolean.FALSE);
                 }
             };
+
             invokeIfPresent(builder, "validResultHandler", Consumer.class, responseHandler);
-            invokeIfPresent(builder, "closedHandler", Runnable.class, (Runnable) () -> safeAccept(onResponse, Boolean.FALSE));
+            Runnable closed = () -> once.accept(Boolean.FALSE);
+            if (!invokeIfPresent(builder, "closedOrInvalidResultHandler", Runnable.class, closed)) {
+                invokeIfPresent(builder, "closedHandler", Runnable.class, closed);
+            }
 
             Object form = builder.getClass().getMethod("build").invoke(builder);
-            Method sendMethod = findMethod(formClass, "send", Player.class);
-            if (sendMethod != null) {
-                sendMethod.invoke(form, player);
-            } else {
-                Method apiSend = findMethod(geyserApiInstance.getClass(), "sendForm", Player.class, formClass);
-                if (apiSend != null) {
-                    apiSend.invoke(geyserApiInstance, player, form);
-                } else {
-                    safeAccept(onResponse, Boolean.FALSE);
-                }
+            if (!dispatchForm(player, form)) {
+                once.accept(Boolean.FALSE);
             }
         } catch (Throwable t) {
-            safeAccept(onResponse, Boolean.FALSE);
+            once.accept(Boolean.FALSE);
         }
     }
 
+    private static boolean extractModalConfirmed(Object response) throws Exception {
+        Class<?> cls = modalResponseClass != null ? modalResponseClass : response.getClass();
+        // Cumulus 2.x: clickedFirst() returns true if button1 was clicked
+        Method clickedFirst = findMethod(cls, "clickedFirst");
+        if (clickedFirst != null) {
+            Object res = clickedFirst.invoke(response);
+            if (res instanceof Boolean b) return b;
+        }
+        Method clickedButtonId = findMethod(cls, "clickedButtonId");
+        if (clickedButtonId != null) {
+            Object res = clickedButtonId.invoke(response);
+            if (res instanceof Number n) return n.intValue() == 0;
+        }
+        Method confirmed = findMethod(cls, "confirmed");
+        if (confirmed == null) confirmed = findMethod(cls, "result");
+        if (confirmed != null) {
+            Object res = confirmed.invoke(response);
+            if (res instanceof Boolean b) return b;
+        }
+        return false;
+    }
+
     // ---------------------------------------------------------------------
-    // Reflection helpers
+    // Dispatch & Reflection helpers
     // ---------------------------------------------------------------------
 
+    /**
+     * Dispatches a built Cumulus {@code Form} to the player.
+     * Geyser 2.x and Floodgate 2.x both expose {@code sendForm(UUID, Form)}.
+     */
+    private static boolean dispatchForm(Player player, Object form) throws Exception {
+        if (senderApiInstance == null || form == null) return false;
+
+        // Primary Geyser 2.x / Floodgate 2.x signature: sendForm(UUID, Form)
+        Method sendByUuid = findMethod(senderApiInstance.getClass(), "sendForm", UUID.class, formClass);
+        if (sendByUuid != null) {
+            Object result = sendByUuid.invoke(senderApiInstance, player.getUniqueId(), form);
+            return !(result instanceof Boolean b) || b;
+        }
+
+        // Fallback: sendForm(Player, Form)
+        Method sendByPlayer = findMethod(senderApiInstance.getClass(), "sendForm", Player.class, formClass);
+        if (sendByPlayer != null) {
+            Object result = sendByPlayer.invoke(senderApiInstance, player, form);
+            return !(result instanceof Boolean b) || b;
+        }
+
+        // Fallback: Form#send(Player)
+        Method formSend = findMethod(formClass, "send", Player.class);
+        if (formSend != null) {
+            formSend.invoke(form, player);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Converts MiniMessage-formatted strings to legacy {@code §}-formatted text for Bedrock forms.
+     */
+    private static String toBedrockText(String input) {
+        if (input == null || input.isEmpty()) return "";
+        if (input.indexOf('<') >= 0 && input.indexOf('>') > input.indexOf('<')) {
+            try {
+                return LEGACY.serialize(MM.deserialize(input));
+            } catch (Exception ignored) {
+                return input;
+            }
+        }
+        return input;
+    }
+
     private static Method findMethod(Class<?> clazz, String name, Class<?>... paramTypes) {
+        if (clazz == null) return null;
         try {
             return clazz.getMethod(name, paramTypes);
         } catch (NoSuchMethodException e) {
-            // Try walking superclasses / interfaces.
             for (Method m : clazz.getMethods()) {
                 if (!m.getName().equals(name)) continue;
                 Class<?>[] existing = m.getParameterTypes();
                 if (existing.length != paramTypes.length) continue;
                 boolean match = true;
                 for (int i = 0; i < existing.length; i++) {
+                    if (paramTypes[i] == null) continue;
                     if (!existing[i].isAssignableFrom(paramTypes[i]) && !paramTypes[i].isAssignableFrom(existing[i])) {
                         match = false;
                         break;
@@ -382,15 +426,17 @@ public final class GeyserFormHelper {
         }
     }
 
-    private static void invokeIfPresent(Object target, String methodName, Class<?> paramType, Object value) {
+    private static boolean invokeIfPresent(Object target, String methodName, Class<?> paramType, Object value) {
         Method m = findMethod(target.getClass(), methodName, paramType);
         if (m != null) {
             try {
                 m.invoke(target, value);
+                return true;
             } catch (Throwable ignored) {
-                // Method exists but failed — skip silently.
+                return false;
             }
         }
+        return false;
     }
 
     private static <T> void safeAccept(Consumer<T> consumer, T value) {
@@ -398,7 +444,6 @@ public final class GeyserFormHelper {
         try {
             consumer.accept(value);
         } catch (Throwable ignored) {
-            // Never let a callback exception break the form flow.
         }
     }
 
@@ -407,7 +452,6 @@ public final class GeyserFormHelper {
         try {
             consumer.accept(value);
         } catch (Throwable ignored) {
-            // Never let a callback exception break the form flow.
         }
     }
 }

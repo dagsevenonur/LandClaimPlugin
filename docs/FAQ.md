@@ -86,7 +86,7 @@ A: Not in the current implementation — only `landclaim.admin` bypasses. If you
 A: Set `pvp.forceEnabled: true` in `config.yml`. This makes `PvpProtectionListener` always allow PvP regardless of the per-claim `pvpEnabled` flag, and `/claim pvp` refuses to toggle (sends the `pvp-force-locked` message). Note that this is a server-wide lock — there's no per-claim or per-player granularity. The per-claim `pvpEnabled` flag and its on-disk state are left untouched; only the listener's decision changes, so toggling the config back to `false` restores normal per-claim behavior immediately.
 
 **Q: How do I stop players from running into claims to escape PvP fights?**
-A: Ensure `combatTag.combatTagBypass: true` is set in `config.yml` (enabled by default). When hooked into DeluxeCombat, CombatLogX, PvPManager, or EternalCombat, players actively tagged in combat temporarily lose claim PvP protection until their combat tag expires, preventing safe-zone abuse.
+A: Ensure `pvp.combatTagBypass: true` is set in `config.yml` (enabled by default). When hooked into DeluxeCombat, CombatLogX, PvPManager, or EternalCombat, players actively tagged in combat temporarily lose claim PvP protection until their combat tag expires, preventing safe-zone abuse.
 
 ---
 

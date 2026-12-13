@@ -24,11 +24,11 @@ public record ChunkPosition(String world, int x, int z) {
     }
 
     public ChunkPosition(Block block) {
-        this(block.getChunk());
+        this(block.getWorld().getName(), block.getX() >> 4, block.getZ() >> 4);
     }
 
     public ChunkPosition(Location location) {
-        this(location.getChunk());
+        this(location.getWorld().getName(), location.getBlockX() >> 4, location.getBlockZ() >> 4);
     }
 
     public static ChunkPosition of(String world, int x, int z) {

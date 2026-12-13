@@ -73,6 +73,14 @@ public class SQLWarpDao implements WarpDao {
             stmt.execute();
         } catch (SQLException ignored) {
         }
+
+        // Index for public warps filtering
+        try (Connection conn = dbManager.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(
+                        "CREATE INDEX idx_" + tablePrefix + "warps_public ON " + tablePrefix + "warps (is_public)")) {
+            stmt.execute();
+        } catch (SQLException ignored) {
+        }
     }
 
     @Override

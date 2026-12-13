@@ -56,6 +56,8 @@ public class FarmerManager {
 
     private final Map<UUID, ClaimFarmer> farmers = new ConcurrentHashMap<>();
     private final Set<UUID> dirtyFarmers = ConcurrentHashMap.newKeySet();
+    private final Map<ChunkPosition, Set<UUID>> farmerChunkIndex = new ConcurrentHashMap<>();
+    private final Map<UUID, ChunkPosition> farmerReverseChunkIndex = new ConcurrentHashMap<>();
 
     private final Map<UUID, Villager> activeNpcs = new ConcurrentHashMap<>();
     private final Map<UUID, TextDisplay> activeHolograms = new ConcurrentHashMap<>();
@@ -83,6 +85,7 @@ public class FarmerManager {
                 .thenAccept(loaded -> {
                     farmers.clear();
                     farmers.putAll(loaded);
+                    rebuildFarmerChunkIndex();
                     plugin.getLogger().info("Loaded " + farmers.size() + " claim farmers.");
                     startFlushTask();
                     spawnAllLoadedNpcs();
@@ -355,6 +358,7 @@ public class FarmerManager {
                 0f);
 
         farmers.put(profile.getProfileId(), farmer);
+        indexFarmerChunk(farmer);
         plugin.getDatabaseManager().getFarmerDao().saveFarmer(farmer);
 
         spawnOrUpdateNpc(profile, farmer);
@@ -506,6 +510,7 @@ public class FarmerManager {
                 newLoc.getZ(),
                 newLoc.getYaw(),
                 0f);
+        indexFarmerChunk(farmer);
         dirtyFarmers.remove(profile.getProfileId());
         plugin.getDatabaseManager().getFarmerDao().saveFarmer(farmer);
 
@@ -760,6 +765,7 @@ public class FarmerManager {
 
         if (profile.getOwnedChunks().isEmpty()) {
             farmer.clearLocation();
+            unindexFarmerChunk(profile.getProfileId());
             dirtyFarmers.remove(profile.getProfileId());
             plugin.getDatabaseManager().getFarmerDao().saveFarmer(farmer);
             return;
@@ -769,12 +775,14 @@ public class FarmerManager {
         World world = Bukkit.getWorld(nextChunk.world());
         if (world == null) {
             farmer.clearLocation();
+            unindexFarmerChunk(profile.getProfileId());
             plugin.getDatabaseManager().getFarmerDao().saveFarmer(farmer);
             return;
         }
 
         Location fallback = findChunkCenterLocation(world, nextChunk);
         farmer.setLocation(world.getName(), fallback.getX(), fallback.getY(), fallback.getZ(), 0f, 0f);
+        indexFarmerChunk(farmer);
         dirtyFarmers.remove(profile.getProfileId());
         plugin.getDatabaseManager().getFarmerDao().saveFarmer(farmer);
         spawnOrUpdateNpc(profile, farmer);
@@ -783,6 +791,7 @@ public class FarmerManager {
     public void handleProfileDeleted(UUID profileId) {
         if (profileId == null) return;
         dirtyFarmers.remove(profileId);
+        unindexFarmerChunk(profileId);
         ClaimFarmer farmer = farmers.remove(profileId);
         if (farmer == null) return;
 
@@ -798,22 +807,20 @@ public class FarmerManager {
 
     public void onChunkLoad(Chunk chunk) {
         if (!isEnabled() || chunk == null) return;
-        String worldName = chunk.getWorld().getName();
-        int cx = chunk.getX();
-        int cz = chunk.getZ();
+        ChunkPosition chunkPos = new ChunkPosition(chunk);
+        Set<UUID> profileIds = farmerChunkIndex.get(chunkPos);
+        if (profileIds == null || profileIds.isEmpty()) {
+            return;
+        }
 
-        for (ClaimFarmer farmer : farmers.values()) {
-            if (!farmer.hasLocation()) continue;
-            if (!worldName.equals(farmer.getWorld())) continue;
-            int fx = ((int) Math.floor(farmer.getX())) >> 4;
-            int fz = ((int) Math.floor(farmer.getZ())) >> 4;
-            if (fx == cx && fz == cz) {
-                ClaimProfile profile = claimManager.getProfileById(farmer.getProfileId());
-                if (profile != null) {
-                    Location loc = getFarmerLocation(farmer);
-                    if (loc != null) {
-                        spawnOrUpdateAtLocation(profile, farmer, loc);
-                    }
+        for (UUID profileId : profileIds) {
+            ClaimFarmer farmer = farmers.get(profileId);
+            if (farmer == null || !farmer.hasLocation()) continue;
+            ClaimProfile profile = claimManager.getProfileById(profileId);
+            if (profile != null) {
+                Location loc = getFarmerLocation(farmer);
+                if (loc != null) {
+                    spawnOrUpdateAtLocation(profile, farmer, loc);
                 }
             }
         }
@@ -821,18 +828,46 @@ public class FarmerManager {
 
     public void onChunkUnload(Chunk chunk) {
         if (chunk == null) return;
-        String worldName = chunk.getWorld().getName();
-        int cx = chunk.getX();
-        int cz = chunk.getZ();
+        ChunkPosition chunkPos = new ChunkPosition(chunk);
+        Set<UUID> profileIds = farmerChunkIndex.get(chunkPos);
+        if (profileIds == null || profileIds.isEmpty()) {
+            return;
+        }
 
+        for (UUID profileId : profileIds) {
+            removeTrackedOnly(profileId);
+        }
+    }
+
+    private void rebuildFarmerChunkIndex() {
+        farmerChunkIndex.clear();
+        farmerReverseChunkIndex.clear();
         for (ClaimFarmer farmer : farmers.values()) {
-            if (!farmer.hasLocation()) continue;
-            if (!worldName.equals(farmer.getWorld())) continue;
-            int fx = ((int) Math.floor(farmer.getX())) >> 4;
-            int fz = ((int) Math.floor(farmer.getZ())) >> 4;
-            if (fx == cx && fz == cz) {
-                removeTrackedOnly(farmer.getProfileId());
-            }
+            indexFarmerChunk(farmer);
+        }
+    }
+
+    private void indexFarmerChunk(ClaimFarmer farmer) {
+        if (farmer == null) return;
+        UUID profileId = farmer.getProfileId();
+        unindexFarmerChunk(profileId);
+        if (!farmer.hasLocation() || farmer.getWorld() == null) return;
+        ChunkPosition pos = new ChunkPosition(
+                farmer.getWorld(),
+                ((int) Math.floor(farmer.getX())) >> 4,
+                ((int) Math.floor(farmer.getZ())) >> 4);
+        farmerReverseChunkIndex.put(profileId, pos);
+        farmerChunkIndex.computeIfAbsent(pos, k -> ConcurrentHashMap.newKeySet()).add(profileId);
+    }
+
+    private void unindexFarmerChunk(UUID profileId) {
+        if (profileId == null) return;
+        ChunkPosition oldPos = farmerReverseChunkIndex.remove(profileId);
+        if (oldPos != null) {
+            farmerChunkIndex.computeIfPresent(oldPos, (k, set) -> {
+                set.remove(profileId);
+                return set.isEmpty() ? null : set;
+            });
         }
     }
 
@@ -996,11 +1031,14 @@ public class FarmerManager {
     private Component buildHologramText(ClaimProfile profile, ClaimFarmer farmer) {
         List<String> lines = getSettings() != null && getSettings().hologramLines != null
                 ? getSettings().hologramLines
-                : List.of("<gold><bold>Çiftçi</bold></gold>");
+                : List.of("<gold><bold>Farmer</bold></gold>");
 
         String claimName = profile.getColoredName() != null ? profile.getColoredName() : profile.getName();
         String ownerName = profile.getDisplayOwnerName() != null ? profile.getDisplayOwnerName() : "Unknown";
-        String status = farmer.isEnabled() ? "<green>Aktif" : "<red>Devre Dışı";
+        var farmerCfg = configManager.getFarmerConfig();
+        String status = farmer.isEnabled()
+                ? (farmerCfg != null ? farmerCfg.statusActive : "<green>Active")
+                : (farmerCfg != null ? farmerCfg.statusDisabled : "<red>Disabled");
         int level = farmer.getLevel();
         int maxLevel = getMaxLevel();
         int limit = getStorageLimit(level);

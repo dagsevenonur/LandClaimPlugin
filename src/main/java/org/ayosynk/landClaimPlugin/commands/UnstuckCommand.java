@@ -1,10 +1,11 @@
 package org.ayosynk.landClaimPlugin.commands;
 
-import org.ayosynk.landClaimPlugin.util.FoliaScheduler;
 import org.ayosynk.landClaimPlugin.LandClaimPlugin;
 import org.ayosynk.landClaimPlugin.managers.ClaimManager;
 import org.ayosynk.landClaimPlugin.managers.ConfigManager;
 import org.ayosynk.landClaimPlugin.models.ChunkPosition;
+import org.ayosynk.landClaimPlugin.util.FoliaScheduler;
+import org.ayosynk.landClaimPlugin.util.SafeTeleportUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -14,14 +15,20 @@ import org.incendo.cloud.paper.PaperCommandManager;
 import org.incendo.cloud.paper.util.sender.PlayerSource;
 import org.incendo.cloud.paper.util.sender.Source;
 
+import java.util.HashSet;
 import java.util.LinkedList;
+import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class UnstuckCommand implements LandClaimCommand {
 
     private final LandClaimPlugin plugin;
     private final ClaimManager claimManager;
     private final ConfigManager configManager;
+    private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
 
     public UnstuckCommand(LandClaimPlugin plugin, ClaimManager claimManager, ConfigManager configManager) {
         this.plugin = plugin;
@@ -35,15 +42,26 @@ public class UnstuckCommand implements LandClaimCommand {
                 .handler(ctx -> {
                     Player player = ctx.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unstuck", plugin)) return;
-                    // Capture the start position synchronously, on the player's region thread
-                    // (this is where commands run on both Paper and Folia). Reading
-                    // player.getLocation() here is safe.
-                    ChunkPosition startPos = new ChunkPosition(player.getLocation().getChunk());
-                    FoliaScheduler.runAsync(plugin, () -> unstuckPlayer(player, startPos));
+
+                    UUID playerId = player.getUniqueId();
+                    int cooldownSec = configManager.getPluginConfig().cooldownUnstuck;
+                    if (cooldownSec > 0 && !player.hasPermission("landclaim.admin")) {
+                        long now = System.currentTimeMillis();
+                        Long expiresAt = cooldowns.get(playerId);
+                        if (expiresAt != null && expiresAt > now) {
+                            long remaining = (expiresAt - now + 999L) / 1000L;
+                            player.sendMessage(configManager.getMessage("unstuck-cooldown",
+                                    "<seconds>", String.valueOf(remaining)));
+                            return;
+                        }
+                    }
+
+                    ChunkPosition startPos = new ChunkPosition(player.getLocation());
+                    FoliaScheduler.runAsync(plugin, () -> unstuckPlayer(player, startPos, cooldownSec));
                 }));
     }
 
-    private void unstuckPlayer(Player player, ChunkPosition startPos) {
+    private void unstuckPlayer(Player player, ChunkPosition startPos, int cooldownSec) {
         if (!claimManager.isChunkClaimed(startPos)) {
             player.sendMessage(configManager.getMessage("unstuck-not-in-claim"));
             return;
@@ -52,7 +70,7 @@ public class UnstuckCommand implements LandClaimCommand {
         player.sendMessage(configManager.getMessage("unstuck-searching"));
 
         Queue<ChunkPosition> queue = new LinkedList<>();
-        java.util.Set<ChunkPosition> visited = new java.util.HashSet<>();
+        Set<ChunkPosition> visited = new HashSet<>();
 
         queue.add(startPos);
         visited.add(startPos);
@@ -68,7 +86,8 @@ public class UnstuckCommand implements LandClaimCommand {
                 break;
             }
 
-            if (Math.abs(current.x() - startPos.x()) > maxRadiusChunks || Math.abs(current.z() - startPos.z()) > maxRadiusChunks) {
+            if (Math.abs(current.x() - startPos.x()) > maxRadiusChunks
+                    || Math.abs(current.z() - startPos.z()) > maxRadiusChunks) {
                 continue;
             }
 
@@ -83,8 +102,6 @@ public class UnstuckCommand implements LandClaimCommand {
 
         if (safeChunk != null) {
             final ChunkPosition target = safeChunk;
-            // Folia: getHighestBlockYAt and teleportAsync both need the region thread that
-            // owns the target location. Use runAtLocation to dispatch to that region.
             final Player targetPlayer = player;
             FoliaScheduler.runTask(plugin, () -> {
                 World world = Bukkit.getWorld(target.world());
@@ -94,13 +111,19 @@ public class UnstuckCommand implements LandClaimCommand {
                 }
                 int blockX = (target.x() << 4) + 8;
                 int blockZ = (target.z() << 4) + 8;
-                Location candidate = new Location(world, blockX + 0.5, 0, blockZ + 0.5);
-                // Route getHighestBlockYAt + teleportAsync through the region's thread.
-                FoliaScheduler.runAtLocation(plugin, candidate, () -> {
-                    int blockY = world.getHighestBlockYAt(blockX, blockZ);
-                    Location safeLoc = new Location(world, blockX + 0.5, blockY + 1.0, blockZ + 0.5);
+                Location regionAnchor = new Location(world, blockX + 0.5, 0, blockZ + 0.5);
+                FoliaScheduler.runAtLocation(plugin, regionAnchor, () -> {
+                    Location safeLoc = SafeTeleportUtil.findSafeLocationInChunk(world, target);
+                    if (safeLoc == null) {
+                        targetPlayer.sendMessage(configManager.getMessage("unstuck-failed"));
+                        return;
+                    }
                     targetPlayer.teleportAsync(safeLoc).thenAccept(success -> {
                         if (success) {
+                            if (cooldownSec > 0 && !targetPlayer.hasPermission("landclaim.admin")) {
+                                cooldowns.put(targetPlayer.getUniqueId(),
+                                        System.currentTimeMillis() + (cooldownSec * 1000L));
+                            }
                             targetPlayer.sendMessage(configManager.getMessage("unstuck-success"));
                         } else {
                             targetPlayer.sendMessage(configManager.getMessage("unstuck-failed"));

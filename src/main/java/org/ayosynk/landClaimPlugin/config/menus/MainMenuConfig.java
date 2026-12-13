@@ -31,7 +31,7 @@ public class MainMenuConfig extends OkaeriConfig {
         public ItemConfig settings = new ItemConfig("EMERALD", "Settings", List.of());
 
         @Comment("Trusted Members Management Button")
-        public ItemConfig trusted = new ItemConfig("COPPER_CHESTPLATE", "Trusted Members Management", List.of());
+        public ItemConfig trusted = new ItemConfig("IRON_CHESTPLATE", "Trusted Members Management", List.of());
 
         @Comment("Members Management Button")
         public ItemConfig members = new ItemConfig("PLAYER_HEAD", "Members Management", List.of());
@@ -39,13 +39,13 @@ public class MainMenuConfig extends OkaeriConfig {
         @Comment("Visitor Settings Button")
         public ItemConfig visitors = new ItemConfig("SKULL_BANNER_PATTERN", "Visitor Settings", List.of());
 
-        @Comment("Farmer (Çiftçi) Button")
+        @Comment("Farmer Button")
         public ItemConfig farmer = new ItemConfig(
                         "HAY_BLOCK",
-                        "<gold><bold>Çiftçi</bold></gold>",
+                        "<gold><bold>Farmer</bold></gold>",
                         List.of(
-                                        "<gray>Claim farmlarından düşen eşyaları",
-                                        "<gray>otomatik toplayan Çiftçi deposunu aç."));
+                                        "<gray>Open the Farmer storage that",
+                                        "<gray>automatically collects farm drops in your claim."));
 
         @Comment("Close Menu Button")
         public ItemConfig close = new ItemConfig("STRUCTURE_VOID", "close", List.of());

@@ -71,9 +71,9 @@ public class ClaimSettingsConfig extends OkaeriConfig {
     @Comment("Claim Stone Button")
     public ItemConfig claimStone = new ItemConfig(
             "LODESTONE",
-            "<aqua>Claim Taşı",
+            "<aqua>Claim Stone",
             List.of(
-                    "<gray>Görünümü veya konumunu değiştirin"));
+                    "<gray>Change appearance or relocate your Claim Stone."));
 
     @Comment("Abandon All Button")
     public ItemConfig abandonAll = new ItemConfig(

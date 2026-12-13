@@ -189,7 +189,7 @@ LandClaimPlugin natively integrates with popular combat tagging plugins to preve
 ### Anti-Safezone Claim Exploitation
 In standard survival servers, players often initiate a fight in the wilderness and sprint into an adjacent claimed territory to hide from damage. 
 
-With `combatTag.combatTagBypass: true` (enabled by default in `config.yml`), LandClaimPlugin temporarily suspends claim PvP protection for tagged players:
+With `pvp.combatTagBypass: true` (enabled by default in `config.yml`), LandClaimPlugin temporarily suspends claim PvP protection for tagged players:
 1. When player A and player B fight, their combat plugin tags them.
 2. If either player runs into a claim (even their own claim, or a claim with PvP disabled), opponents can still deal damage to them until their combat tag expires.
 3. Once the combat tag naturally wears off, normal claim protection resumes immediately.

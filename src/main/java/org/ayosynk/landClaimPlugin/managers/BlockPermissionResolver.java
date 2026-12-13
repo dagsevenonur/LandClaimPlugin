@@ -83,7 +83,33 @@ public class BlockPermissionResolver {
                 break;
         }
 
-        // 4. Containers (Chests, Barrels, Crafters, Hoppers, Shulker Boxes, Furnaces, etc.)
+        // 4. Known Container Materials & Tags (avoids block.getState() for common containers)
+        if (Tag.SHULKER_BOXES.isTagged(type)) {
+            return BlockPermission.CONTAINERS;
+        }
+        switch (type) {
+            case CHEST:
+            case TRAPPED_CHEST:
+            case BARREL:
+            case HOPPER:
+            case DROPPER:
+            case DISPENSER:
+            case FURNACE:
+            case BLAST_FURNACE:
+            case SMOKER:
+            case BREWING_STAND:
+            case CRAFTER:
+                return BlockPermission.CONTAINERS;
+            default:
+                break;
+        }
+
+        // 5. Non-interactable blocks (stone, dirt, logs, leaves, etc.) can never be InventoryHolders
+        if (!type.isInteractable()) {
+            return null;
+        }
+
+        // 6. Fallback for any remaining/new interactable container blocks (e.g. modded/26.x containers)
         // Use getState(false) to avoid full NBT snapshot allocation on Paper.
         if (block.getState(false) instanceof InventoryHolder) {
             return BlockPermission.CONTAINERS;

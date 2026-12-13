@@ -20,6 +20,8 @@ public class PlayerJoinListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
+        org.ayosynk.landClaimPlugin.commands.OfflinePlayerSuggestions.recordKnownPlayer(
+                event.getPlayer().getUniqueId(), event.getPlayer().getName());
         visualizationManager.handlePlayerJoin(event.getPlayer());
         plugin.getDatabaseManager().getPlayerDao().getPlayer(event.getPlayer().getUniqueId())
                 .thenAccept(claimPlayer -> {
@@ -42,5 +44,8 @@ public class PlayerJoinListener implements Listener {
         visualizationManager.handlePlayerQuit(playerId);
         plugin.getCommandHandler().cleanupPlayer(playerId);
         plugin.getListenerManager().getEventListener().cleanupPlayer(playerId);
+        if (plugin.getMinimapManager() != null && plugin.getMinimapManager().getRenderer() != null) {
+            plugin.getMinimapManager().getRenderer().cleanupPlayer(playerId);
+        }
     }
 }

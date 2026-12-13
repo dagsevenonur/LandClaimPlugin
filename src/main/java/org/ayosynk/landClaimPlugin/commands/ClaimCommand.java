@@ -175,6 +175,14 @@ public class ClaimCommand implements LandClaimCommand {
                     FoliaScheduler.runForPlayer(plugin, player, () -> sendClaimInfo(player));
                 }));
 
+        // /claim list
+        manager.command(claimBuilder.literal("list")
+                .handler(context -> {
+                    Player player = context.sender().source();
+                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.list", plugin)) return;
+                    FoliaScheduler.runForPlayer(plugin, player, () -> sendClaimList(player));
+                }));
+
         // /claim setwarp <name> [public|private]
         manager.command(claimBuilder.literal("setwarp")
                 .required("name", StringParser.stringParser())
@@ -413,6 +421,7 @@ public class ClaimCommand implements LandClaimCommand {
                 .required("mode", StringParser.stringParser(), VisualizationModeSuggestions.modes())
                 .handler(context -> {
                     Player player = context.sender().source();
+                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.toggle", plugin)) return;
                     String mode = (String) context.get("mode");
                     toggleVisualizationMode(player, mode);
                 }));
@@ -431,11 +440,17 @@ public class ClaimCommand implements LandClaimCommand {
     // --- State Management ---
 
     public boolean isAutoClaimEnabled(UUID playerId) {
-        return autoClaimPlayers.getOrDefault(playerId, false);
+        Boolean local = autoClaimPlayers.get(playerId);
+        if (local != null) return local;
+        org.ayosynk.landClaimPlugin.models.ClaimPlayer cp = plugin.getCacheManager().getPlayerCache().getIfPresent(playerId);
+        return cp != null && cp.isAutoClaim();
     }
 
     public boolean isAutoUnclaimEnabled(UUID playerId) {
-        return autoUnclaimPlayers.getOrDefault(playerId, false);
+        Boolean local = autoUnclaimPlayers.get(playerId);
+        if (local != null) return local;
+        org.ayosynk.landClaimPlugin.models.ClaimPlayer cp = plugin.getCacheManager().getPlayerCache().getIfPresent(playerId);
+        return cp != null && cp.isAutoUnclaim();
     }
 
     public void cleanupPlayer(UUID playerId) {
@@ -484,7 +499,7 @@ public class ClaimCommand implements LandClaimCommand {
         if (!configManager.isActionBarEnabled()) {
             return;
         }
-        org.ayosynk.landClaimPlugin.models.ChunkPosition pos = new org.ayosynk.landClaimPlugin.models.ChunkPosition(player.getLocation().getChunk());
+        org.ayosynk.landClaimPlugin.models.ChunkPosition pos = new org.ayosynk.landClaimPlugin.models.ChunkPosition(player.getLocation());
         org.ayosynk.landClaimPlugin.models.ClaimProfile profile = claimManager.getProfileAt(pos);
 
         String message;
@@ -571,17 +586,36 @@ public class ClaimCommand implements LandClaimCommand {
     }
 
     public void toggleAutoClaim(Player player) {
-        boolean current = autoClaimPlayers.getOrDefault(player.getUniqueId(), false);
-        boolean newValue = !current;
-        autoClaimPlayers.put(player.getUniqueId(), newValue);
+        UUID playerId = player.getUniqueId();
+        boolean newValue = !isAutoClaimEnabled(playerId);
+        autoClaimPlayers.put(playerId, newValue);
+        if (newValue) {
+            autoUnclaimPlayers.put(playerId, false);
+        }
+        syncAutoFlags(playerId, newValue, newValue ? Boolean.FALSE : null);
         player.sendMessage(configManager.getMessage(newValue ? "auto-claim-enabled" : "auto-claim-disabled"));
     }
 
     public void toggleAutoUnclaim(Player player) {
-        boolean current = autoUnclaimPlayers.getOrDefault(player.getUniqueId(), false);
-        boolean newValue = !current;
-        autoUnclaimPlayers.put(player.getUniqueId(), newValue);
+        UUID playerId = player.getUniqueId();
+        boolean newValue = !isAutoUnclaimEnabled(playerId);
+        autoUnclaimPlayers.put(playerId, newValue);
+        if (newValue) {
+            autoClaimPlayers.put(playerId, false);
+        }
+        syncAutoFlags(playerId, newValue ? Boolean.FALSE : null, newValue);
         player.sendMessage(configManager.getMessage(newValue ? "auto-unclaim-enabled" : "auto-unclaim-disabled"));
+    }
+
+    private void syncAutoFlags(UUID playerId, Boolean autoClaim, Boolean autoUnclaim) {
+        org.ayosynk.landClaimPlugin.models.ClaimPlayer cp = plugin.getCacheManager().getPlayerCache().getIfPresent(playerId);
+        if (cp == null) {
+            cp = new org.ayosynk.landClaimPlugin.models.ClaimPlayer(playerId);
+            plugin.getCacheManager().getPlayerCache().put(playerId, cp);
+        }
+        if (autoClaim != null) cp.setAutoClaim(autoClaim);
+        if (autoUnclaim != null) cp.setAutoUnclaim(autoUnclaim);
+        plugin.getDatabaseManager().getPlayerDao().savePlayer(cp);
     }
 
     private void toggleVisibility(Player player) {
@@ -723,7 +757,7 @@ public class ClaimCommand implements LandClaimCommand {
     }
 
     private void abandonClaim(Player player) {
-        ChunkPosition pos = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition pos = new ChunkPosition(player.getLocation());
         ClaimProfile profile = claimManager.getProfileAt(pos);
 
         if (profile == null) {
@@ -731,7 +765,7 @@ public class ClaimCommand implements LandClaimCommand {
             return;
         }
 
-        if (!profile.getProfileId().equals(player.getUniqueId())) {
+        if (!profile.isOwner(player.getUniqueId())) {
             player.sendMessage(configManager.getMessage("not-owner"));
             return;
         }
@@ -741,7 +775,7 @@ public class ClaimCommand implements LandClaimCommand {
     }
 
     private void sendClaimInfo(Player player) {
-        ChunkPosition pos = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition pos = new ChunkPosition(player.getLocation());
         ClaimProfile profile = claimManager.getProfileAt(pos);
 
         if (profile == null) {
@@ -752,6 +786,31 @@ public class ClaimCommand implements LandClaimCommand {
         String ownerName = profile.getColoredOwnerName();
 
         player.sendMessage(configManager.getMessage("claim-info-owner", "<owner>", ownerName));
+    }
+
+    private void sendClaimList(Player player) {
+        ClaimProfile profile = claimManager.getActiveProfile(player);
+        if (profile == null || profile.getOwnedChunks().isEmpty()) {
+            player.sendMessage(configManager.getMessage("no-profile"));
+            return;
+        }
+
+        Map<String, List<ChunkPosition>> byWorld = new java.util.TreeMap<>();
+        for (ChunkPosition chunk : profile.getOwnedChunks()) {
+            byWorld.computeIfAbsent(chunk.world(), k -> new java.util.ArrayList<>()).add(chunk);
+        }
+
+        player.sendMessage(configManager.getMessage("claim-list-total",
+                "<count>", String.valueOf(profile.getOwnedChunks().size())));
+        for (Map.Entry<String, List<ChunkPosition>> entry : byWorld.entrySet()) {
+            player.sendMessage(configManager.getMessage("claim-list-world", "<world>", entry.getKey()));
+            entry.getValue().sort(java.util.Comparator.comparingInt(ChunkPosition::x).thenComparingInt(ChunkPosition::z));
+            for (ChunkPosition chunk : entry.getValue()) {
+                player.sendMessage(configManager.getMessage("claim-list-entry",
+                        "<x>", String.valueOf(chunk.x()),
+                        "<z>", String.valueOf(chunk.z())));
+            }
+        }
     }
 
     private void setWarp(Player player, String name) {
@@ -765,7 +824,7 @@ public class ClaimCommand implements LandClaimCommand {
             return;
         }
 
-        ChunkPosition pos = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition pos = new ChunkPosition(player.getLocation());
         ClaimProfile atLoc = claimManager.getProfileAt(pos);
 
         if (atLoc == null || (!atLoc.isOwner(player.getUniqueId()) && !atLoc.getProfileId().equals(profile.getProfileId()))) {

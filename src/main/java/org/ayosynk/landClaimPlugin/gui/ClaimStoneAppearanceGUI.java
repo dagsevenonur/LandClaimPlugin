@@ -37,8 +37,8 @@ public class ClaimStoneAppearanceGUI {
                     @Override
                     public ItemStack render(Player viewer) {
                         List<String> lore = isSelected
-                                ? List.of("<green>Şu anda seçili")
-                                : List.of("<gray>Bu bloğu seçmek için tıkla");
+                                ? List.of(config.currentlySelectedLore)
+                                : List.of(config.clickToSelectLore);
                         String prefix = isSelected ? "<green><bold>" : "<yellow>";
                         return GuiHelper.buildItemStack(mat.name(), prefix + mat.name(), lore);
                     }

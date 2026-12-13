@@ -11,7 +11,7 @@ A powerful, feature-rich chunk-based land protection plugin for Paper servers. C
 [![Java](https://img.shields.io/badge/Java-25+-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://www.oracle.com/java/)
 [![Modrinth](https://img.shields.io/badge/Modrinth-LandClaimPlugin-00AF5C?style=flat-square&logo=modrinth&logoColor=white)](https://modrinth.com/plugin/landclaimplugin)
 [![Version](https://img.shields.io/github/v/release/synkfr/LandClaimPlugin?style=flat-square&color=40ae24&label=Version)](https://github.com/synkfr/LandClaimPlugin/releases)
-[![License](https://img.shields.io/github/license/synkfr/LandClaimPlugin?style=flat-square&color=blue)](LICENSE)
+[![License](https://img.shields.io/github/license/synkfr/LandClaimPlugin?style=flat-square&color=blue)](LICENSE.md)
 [![Discord](https://img.shields.io/discord/1378591879393710110?color=5865F2&label=Discord&logo=discord&logoColor=white&style=flat-square)](https://discord.gg/UAgsmk6KEr)
 
 </div>
@@ -40,6 +40,8 @@ A powerful, feature-rich chunk-based land protection plugin for Paper servers. C
 - **Auto-Claim** — Automatically claim chunks as you walk.
 - **Connected Claims** — Optionally require claims to be adjacent (with diagonal support).
 - **Held Territory Map (Minimap)** — Live 128×128 pixel radar map in hand/off-hand or Item Frames showing chunk boundaries, claim colors, and real-time player orientation.
+- **Claim Stone** — Physical centerpiece block with a live TextDisplay hologram automatically placed in your claim; right-click to manage your claim, change its block appearance, or relocate it.
+- **Claim Farmer (`/farmer`, `/ciftci`)** — Unlockable Villager NPC with 5 upgradeable storage tiers that automatically collects farm drops inside your claim boundaries (safely ignoring player death drops and broken containers), with optional Vault selling.
 - **Interactive Selectors** — Programmatically select online players via their heads for Trust, Member, and Ally management.
 - **Unstuck Command** — A safe `/claim unstuck` feature that teleports trapped players to the nearest safe wilderness block.
 
@@ -97,7 +99,7 @@ Prevent combat exploitation and command abuse while in active combat. Automatica
 - **CombatLogX**
 - **PvPManager**
 - **EternalCombat**
-- **Claim Protection Bypass:** Actively combat-tagged players cannot flee into claims to hide from PvP fights — claim PvP protection temporarily drops for them until their tag expires (`combatTag.combatTagBypass: true`).
+- **Claim Protection Bypass:** Actively combat-tagged players cannot flee into claims to hide from PvP fights — claim PvP protection temporarily drops for them until their tag expires (`pvp.combatTagBypass: true`).
 - **Command Blocking:** Prevents tagged players from teleporting or abandoning claims during combat.
 
 ### 🛡️ WorldGuard
@@ -172,6 +174,8 @@ For addons that want to act on claim lifecycle, listen for
 | `/claim map` | Receive the live held Territory Map item (alias: `/claim minimap`) |
 | `/claim menu` | Open the main claim management GUI |
 | `/claim info` | View info about the claim at your location |
+| `/claim list` | List all chunks in your active claim profile grouped by world |
+| `/farmer` *(alias: `/ciftci`)* | Open your claim's Farmer storage / purchase GUI |
 | `/claim visible` | Toggle claim boundary visualization |
 | `/claim toggle <mode>` | Switch visualization mode (`display_entities`, `particles`, `off`) |
 | `/claim visualization <mode>` | Alias for `/claim toggle` |
@@ -211,8 +215,8 @@ Jump directly to specific GUI panels without navigating through the main menu.
 | `/claim member invite <player>` | Invite a player to join your claim |
 | `/claim member kick <player>` | Remove a member from your claim |
 | `/claim member list` | List all members and their roles |
-| `/claim accept <name>` | Accept a pending member invitation |
-| `/claim deny <name>` | Deny a pending member invitation |
+| `/claim accept` | Accept a pending member invitation |
+| `/claim deny` | Deny a pending member invitation |
 </details>
 
 <details>
@@ -279,6 +283,8 @@ Jump directly to specific GUI panels without navigating through the main menu.
 | `landclaim.update.notify` | Receive update notifications on join | `op` |
 | `landclaim.limit.<n>` | Override the chunk claim limit (e.g., `landclaim.limit.50`) | `false` |
 | `landclaim.list` | List claims | ✅ `true` |
+| `landclaim.unclaimall` | Unclaim all chunks in active profile | ✅ `true` |
+| `landclaim.farmer` | Access to the Claim Farmer feature (`/farmer`, `/ciftci`) | ✅ `true` |
 | `landclaim.warps.limit.<n>` | Override the warps limit (e.g., `landclaim.warps.limit.10`) | `false` |
 | `landclaim.createrole.<n>` | Override the max number of custom roles | `false` |
 

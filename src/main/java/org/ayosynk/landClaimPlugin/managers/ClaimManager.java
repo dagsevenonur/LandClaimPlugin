@@ -138,6 +138,9 @@ public class ClaimManager {
                 if (plugin.getFarmerManager() != null) {
                     plugin.getFarmerManager().loadFromDatabase();
                 }
+                if (plugin.getHookManager() != null) {
+                    plugin.getHookManager().refreshMapHooks();
+                }
             })
             .exceptionally(throwable -> {
                 plugin.getLogger().severe("Failed to load claim profiles: " + throwable.getMessage());
@@ -1042,6 +1045,7 @@ public class ClaimManager {
                 return Integer.MAX_VALUE;
 
             for (org.bukkit.permissions.PermissionAttachmentInfo permInfo : player.getEffectivePermissions()) {
+                if (!permInfo.getValue()) continue;
                 String perm = permInfo.getPermission();
                 if (perm.startsWith("landclaim.limit.")) {
                     try {
@@ -1066,6 +1070,11 @@ public class ClaimManager {
             if (dbCp != null) {
                 limit += dbCp.getBonusClaimBlocks();
             }
+        }
+
+        int maxTotal = configManager.getPluginConfig().maxTotalClaimLimit;
+        if (maxTotal > 0 && limit > maxTotal) {
+            limit = maxTotal;
         }
         return limit;
     }

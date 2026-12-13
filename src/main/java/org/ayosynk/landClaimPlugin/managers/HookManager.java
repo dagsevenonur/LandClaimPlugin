@@ -9,11 +9,15 @@ import org.ayosynk.landClaimPlugin.hooks.map.Pl3xMapHook;
 import org.ayosynk.landClaimPlugin.hooks.map.SquaremapHook;
 import org.bukkit.Bukkit;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * Manages integrations with third-party plugins (Map plugins, WorldGuard,
  * etc.).
  */
 public class HookManager {
+
+    private static final long MAP_REFRESH_DEBOUNCE_TICKS = 40L; // 2 seconds
 
     private final LandClaimPlugin plugin;
     private final ClaimManager claimManager;
@@ -26,6 +30,10 @@ public class HookManager {
     private SquaremapHook squaremapHook;
     private Pl3xMapHook pl3xmapHook;
     private EconomyHook economyHook;
+
+    private final AtomicBoolean mapRefreshScheduled = new AtomicBoolean(false);
+    private final AtomicBoolean mapRefreshDirty = new AtomicBoolean(false);
+    private final Object mapRefreshLock = new Object();
 
     public HookManager(LandClaimPlugin plugin, ClaimManager claimManager, ConfigManager configManager) {
         this.plugin = plugin;
@@ -79,18 +87,67 @@ public class HookManager {
         return worldGuardEnabled;
     }
 
+    /**
+     * Schedules a debounced, asynchronous refresh of all active web map hooks.
+     * Multiple rapid claim/unclaim actions collapse into a single map update.
+     */
     public void refreshMapHooks() {
-        if (blueMapHook != null && blueMapHook.isActive()) {
-            blueMapHook.update();
+        if (!plugin.isEnabled()) {
+            return;
         }
-        if (dynmapHook != null && dynmapHook.isActive()) {
-            dynmapHook.update();
+        boolean hasAnyHook = (blueMapHook != null && blueMapHook.isActive())
+                || (dynmapHook != null && dynmapHook.isActive())
+                || (squaremapHook != null && squaremapHook.isActive())
+                || (pl3xmapHook != null && pl3xmapHook.isActive());
+        if (!hasAnyHook) {
+            return;
         }
-        if (squaremapHook != null && squaremapHook.isActive()) {
-            squaremapHook.update();
+        mapRefreshDirty.set(true);
+        if (mapRefreshScheduled.compareAndSet(false, true)) {
+            FoliaScheduler.runAsyncLater(plugin, this::executeMapRefresh, MAP_REFRESH_DEBOUNCE_TICKS);
         }
-        if (pl3xmapHook != null && pl3xmapHook.isActive()) {
-            pl3xmapHook.update();
+    }
+
+    private void executeMapRefresh() {
+        synchronized (mapRefreshLock) {
+            mapRefreshDirty.set(false);
+            if (!plugin.isEnabled()) {
+                mapRefreshScheduled.set(false);
+                return;
+            }
+            try {
+                if (blueMapHook != null && blueMapHook.isActive()) {
+                    blueMapHook.update();
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("BlueMap refresh failed: " + e.getMessage());
+            }
+            try {
+                if (dynmapHook != null && dynmapHook.isActive()) {
+                    dynmapHook.update();
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("Dynmap refresh failed: " + e.getMessage());
+            }
+            try {
+                if (squaremapHook != null && squaremapHook.isActive()) {
+                    squaremapHook.update();
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("Squaremap refresh failed: " + e.getMessage());
+            }
+            try {
+                if (pl3xmapHook != null && pl3xmapHook.isActive()) {
+                    pl3xmapHook.update();
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("Pl3xMap refresh failed: " + e.getMessage());
+            }
+        }
+
+        mapRefreshScheduled.set(false);
+        if (mapRefreshDirty.get() && plugin.isEnabled() && mapRefreshScheduled.compareAndSet(false, true)) {
+            FoliaScheduler.runAsyncLater(plugin, this::executeMapRefresh, MAP_REFRESH_DEBOUNCE_TICKS);
         }
     }
 

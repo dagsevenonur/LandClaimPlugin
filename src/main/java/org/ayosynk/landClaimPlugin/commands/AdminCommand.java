@@ -830,7 +830,7 @@ public class AdminCommand implements LandClaimCommand {
     }
 
     private void sendAdminClaimInfo(Player player) {
-        ChunkPosition pos = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition pos = new ChunkPosition(player.getLocation());
         ClaimProfile profile = claimManager.getProfileAt(pos);
 
         if (profile == null) {

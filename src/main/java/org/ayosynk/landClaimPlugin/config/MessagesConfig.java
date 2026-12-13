@@ -247,36 +247,42 @@ public class MessagesConfig extends OkaeriConfig {
     public String adminDecayExemptSet = "<green>Decay exemption for <gold><player></gold> set to: <white><status></white>.";
     public String adminDecayDisabled = "<yellow>Claim auto-decay is currently disabled in config.yml.";
 
-    // --- Claim Stone ---
-    public String claimStoneCreated = "<green>Claim Taşı <gold><x>, <y>, <z></gold> konumuna yerleştirildi! Menüyü açmak için sağ tıkla.";
-    public String claimStoneCannotBreak = "<red>Claim Taşını kıramazsın! Taşımak veya yönetmek için claim menüsünü kullan.";
-    public String claimStoneMoved = "<green>Claim Taşı <gold><x>, <y>, <z></gold> konumuna taşındı!";
-    public String claimStoneAppearanceUpdated = "<green>Claim Taşının görünüşü <gold><material></gold> olarak değiştirildi!";
-    public String claimStoneMustBeInClaim = "<red>Claim Taşını buraya taşımak için bu claimin içinde durmalısın.";
-    public String claimStoneInvalidLocation = "<red>Claim Taşı şu anki konumuna yerleştirilemedi (boş bir bloğun üzerinde dur).";
-    public String claimStoneDisabled = "<red>Claim Taşı özelliği şu anda sunucuda devre dışı.";
+    // --- Minimap ---
+    public String minimapDisabled = "<red>The Territory Map feature is currently disabled on this server.";
+    public String minimapAlreadyOwned = "<yellow>You already have a Territory Map in your inventory!";
+    public String minimapReceived = "<green>Received the <yellow>Territory Map</yellow>! Hold it in your hand or off-hand to view nearby claims in real time.";
+    public String minimapZoomChanged = "<yellow>Map Zoom: <gold><mode></gold>";
 
-    // --- Farmer (Çiftçi) ---
-    public String farmerDisabledServer = "<red>Çiftçi özelliği şu anda sunucuda devre dışı.";
-    public String farmerEconomyUnavailable = "<red>Sunucuda ekonomi eklentisi (Vault) bulunamadı! İşlem gerçekleştirilemedi.";
-    public String farmerInsufficientFunds = "<red>Yetersiz bakiye! Gerekli: <gold><cost></gold>, Bakiyen: <yellow><balance></yellow>.";
-    public String farmerPurchased = "<green>Çiftçi <gold><cost></gold> karşılığında başarıyla satın alındı ve konumuna yerleştirildi!";
-    public String farmerAlreadyOwned = "<red>Bu claimde zaten bir Çiftçi bulunuyor.";
-    public String farmerNotOwned = "<red>Bu claimde henüz bir Çiftçi yok. Önce <gold><cost></gold> karşılığında satın almalısın.";
-    public String farmerEnabled = "<green>Çiftçi <bold>aktif</bold> edildi! Artık farm eşyalarını toplayacak.";
-    public String farmerDisabled = "<yellow>Çiftçi <red><bold>devre dışı</bold></red> bırakıldı. Artık eşya toplamayacak.";
-    public String farmerMoved = "<green>Çiftçi NPC'si <gold><x>, <y>, <z></gold> konumuna taşındı!";
-    public String farmerMustBeInClaim = "<red>Bu işlem için kendi claim sınırların içinde durmalısın.";
-    public String farmerUpgraded = "<green>Çiftçi <aqua>Kademe <level></aqua> seviyesine yükseltildi! Yeni eşya başı depo limiti: <gold><limit></gold>.";
-    public String farmerMaxLevel = "<yellow>Çiftçin zaten maksimum kademeye (<aqua><level></aqua>) ulaştı!";
-    public String farmerWithdrew = "<green>Depodan <gold><amount>x <item></gold> envanterine çekildi.";
-    public String farmerInventoryFull = "<red>Envanterinde yeterli boş alan yok!";
-    public String farmerItemEmpty = "<red>Depoda bu eşyadan hiç bulunmuyor.";
-    public String farmerInvalidAmount = "<red>Geçersiz miktar! Lütfen 0'dan büyük bir sayı gir.";
-    public String farmerSellDisabled = "<red>Eşya satma özelliği şu anda devre dışı.";
-    public String farmerSold = "<green><gold><amount>x <item></gold> satıldı! Kazanılan: <gold><earned></gold>.";
-    public String farmerSoldAll = "<green>Depodaki <gold><amount></gold> eşya satıldı! Toplam kazanç: <gold><earned></gold>.";
-    public String farmerCannotSellItem = "<red>Bu eşya şu anda satılamıyor.";
-    public String farmerNoPermission = "<red>Bu claimin Çiftçisini kullanma yetkin yok.";
-    public String farmerNoManagePermission = "<red>Bu claimin Çiftçisini yönetme yetkin yok.";
+    // --- Claim Stone ---
+    public String claimStoneCreated = "<green>Claim Stone placed at <gold><x>, <y>, <z></gold>! Right-click it to open the claim menu.";
+    public String claimStoneCannotBreak = "<red>You cannot break the Claim Stone! Use the claim menu to relocate or manage it.";
+    public String claimStoneMoved = "<green>Claim Stone relocated to <gold><x>, <y>, <z></gold>!";
+    public String claimStoneAppearanceUpdated = "<green>Claim Stone appearance updated to <gold><material></gold>!";
+    public String claimStoneMustBeInClaim = "<red>You must be standing inside this claim to relocate its Claim Stone here.";
+    public String claimStoneInvalidLocation = "<red>Could not place the Claim Stone at your current location (stand on an empty block).";
+    public String claimStoneDisabled = "<red>The Claim Stone feature is currently disabled on this server.";
+
+    // --- Farmer ---
+    public String farmerDisabledServer = "<red>The Farmer feature is currently disabled on this server.";
+    public String farmerEconomyUnavailable = "<red>No economy plugin (Vault) was found! Operation cancelled.";
+    public String farmerInsufficientFunds = "<red>Insufficient funds! Required: <gold><cost></gold>, Balance: <yellow><balance></yellow>.";
+    public String farmerPurchased = "<green>Farmer purchased for <gold><cost></gold> and placed at your location!";
+    public String farmerAlreadyOwned = "<red>This claim already owns a Farmer.";
+    public String farmerNotOwned = "<red>This claim does not have a Farmer yet. Purchase one first for <gold><cost></gold>.";
+    public String farmerEnabled = "<green>Farmer is now <bold>enabled</bold>! It will automatically collect farm drops.";
+    public String farmerDisabled = "<yellow>Farmer is now <red><bold>disabled</bold></red>. It will no longer collect drops.";
+    public String farmerMoved = "<green>Farmer NPC relocated to <gold><x>, <y>, <z></gold>!";
+    public String farmerMustBeInClaim = "<red>You must be standing inside your claim boundaries to do this.";
+    public String farmerUpgraded = "<green>Farmer upgraded to <aqua>Tier <level></aqua>! New per-item storage limit: <gold><limit></gold>.";
+    public String farmerMaxLevel = "<yellow>Your Farmer is already at the maximum tier (<aqua><level></aqua>)!";
+    public String farmerWithdrew = "<green>Withdrew <gold><amount>x <item></gold> into your inventory.";
+    public String farmerInventoryFull = "<red>Your inventory does not have enough free space!";
+    public String farmerItemEmpty = "<red>There are none of that item stored in the Farmer.";
+    public String farmerInvalidAmount = "<red>Invalid amount! Please enter a positive number.";
+    public String farmerSellDisabled = "<red>Selling items from the Farmer is currently disabled.";
+    public String farmerSold = "<green>Sold <gold><amount>x <item></gold>! Earned: <gold><earned></gold>.";
+    public String farmerSoldAll = "<green>Sold <gold><amount></gold> stored items! Total earned: <gold><earned></gold>.";
+    public String farmerCannotSellItem = "<red>That item cannot be sold right now.";
+    public String farmerNoPermission = "<red>You do not have permission to use this claim's Farmer.";
+    public String farmerNoManagePermission = "<red>You do not have permission to manage this claim's Farmer.";
 }

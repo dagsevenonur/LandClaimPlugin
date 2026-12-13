@@ -388,10 +388,10 @@ public class PluginConfig extends OkaeriConfig {
         })
         public List<String> hologramLines = List.of(
             "<gold><bold><claim_name></bold></gold>",
-            "<gray>Sahibi: <white><owner>",
+            "<gray>Owner: <white><owner>",
             "<gray>Chunks: <aqua><chunks><gray>/<aqua><max_chunks>",
-            "<gray>Üyeler: <green><members> <dark_gray>| <gray>PvP: <pvp_status>",
-            "<yellow>Menüyü açmak için sağ tıklayın"
+            "<gray>Members: <green><members> <dark_gray>| <gray>PvP: <pvp_status>",
+            "<yellow>Right-click to open menu"
         );
 
         @Comment("Materials players can choose from in the Claim Stone appearance menu.")
@@ -478,11 +478,11 @@ public class PluginConfig extends OkaeriConfig {
             "Placeholders: <claim_name>, <owner>, <level>, <max_level>, <limit>, <total_items>, <status>"
         })
         public List<String> hologramLines = List.of(
-            "<gold><bold>Çiftçi</bold></gold>",
+            "<gold><bold>Farmer</bold></gold>",
             "<gray>Claim: <white><claim_name>",
-            "<gray>Kademe: <aqua><level><gray>/<aqua><max_level> <dark_gray>| <gray>Limit: <yellow><limit>",
-            "<gray>Durum: <status>",
-            "<yellow>Depoyu açmak için sağ tıkla"
+            "<gray>Tier: <aqua><level><gray>/<aqua><max_level> <dark_gray>| <gray>Limit: <yellow><limit>",
+            "<gray>Status: <status>",
+            "<yellow>Right-click to open storage"
         );
 
         @Comment("List of Bukkit Material names automatically collected by the Farmer inside claim boundaries.")

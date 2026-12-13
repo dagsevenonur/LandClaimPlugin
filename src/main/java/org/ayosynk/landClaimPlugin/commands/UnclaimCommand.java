@@ -70,7 +70,7 @@ public class UnclaimCommand implements LandClaimCommand {
         manager.command(unclaimBuilder.literal("all")
                 .handler(context -> {
                     Player player = context.sender().source();
-                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unclaim", plugin)) return;
+                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unclaimall", plugin)) return;
                     promptUnclaimAll(player);
                 }));
 
@@ -78,7 +78,7 @@ public class UnclaimCommand implements LandClaimCommand {
         manager.command(unclaimBuilder.literal("all").literal("confirm")
                 .handler(context -> {
                     Player player = context.sender().source();
-                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unclaim", plugin)) return;
+                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unclaimall", plugin)) return;
                     FoliaScheduler.runForPlayer(plugin, player, () -> performUnclaimAll(player));
                 }));
 
@@ -86,7 +86,7 @@ public class UnclaimCommand implements LandClaimCommand {
         manager.command(unclaimBuilder.literal("confirm")
                 .handler(context -> {
                     Player player = context.sender().source();
-                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unclaim", plugin)) return;
+                    if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.unclaimall", plugin)) return;
                     FoliaScheduler.runForPlayer(plugin, player, () -> performUnclaimAll(player));
                 }));
     }

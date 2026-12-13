@@ -171,17 +171,34 @@ By default, combat flags (`DAMAGE_ANIMALS`, `DAMAGE_MONSTERS`, `BREED_ANIMALS`, 
 Wilderness protection does not affect explosion damage (`ExplosionProtectionListener`) — that listener has its own logic. To make wilderness fully off-limits, combine this with a `blockWorld` entry for the world, or use another plugin to disable mob spawning / explosions.
 :::
 
-### PvP
+### PvP & Combat Tag
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `pvp.forceEnabled` | Boolean | `false` | When `true`, `PvpProtectionListener` always allows PvP regardless of the per-claim `pvpEnabled` flag, and `/claim pvp` refuses to toggle (sends `pvp-force-locked`). Designed for PvP-focused servers that want every claim to have PvP on with no opt-out. |
+| `pvp.forceEnabled` | Boolean | `false` | When `true`, `PvpProtectionListener` always allows PvP regardless of the per-claim `pvpEnabled` flag, and `/claim pvp` and the Settings GUI refuse to toggle (sends `pvp-force-locked`). Designed for PvP-focused servers that want every claim to have PvP on with no opt-out. |
+| `pvp.combatTagBypass` | Boolean | `true` | When `true`, players who are tagged in PvP combat via DeluxeCombat, CombatLogX, PvPManager, or EternalCombat temporarily lose claim PvP protection until their combat tag expires, preventing players from running into claims to escape active PvP fights. |
 
-### Combat Tag (PvP Protection Bypass)
+### Claim Stone
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `combatTag.combatTagBypass` | Boolean | `true` | When `true`, players who are tagged in PvP combat via DeluxeCombat, CombatLogX, PvPManager, or EternalCombat temporarily lose claim PvP protection until their combat tag expires, preventing players from running into claims to escape active PvP fights. |
+| `claimStone.enabled` | Boolean | `true` | Automatically spawns a physical Claim Stone block + TextDisplay hologram inside newly created claims. |
+| `claimStone.defaultMaterial` | String | `LODESTONE` | Default block material for new Claim Stones. |
+| `claimStone.hologramHeight` | Double | `1.45` | Vertical offset above the block center for the hologram display. |
+| `claimStone.availableMaterials` | List | 23 blocks | Allowed block materials players can pick from the Claim Stone Appearance GUI. |
+
+### Claim Farmer (`/farmer`, `/ciftci`)
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `farmer.enabled` | Boolean | `true` | Master toggle for the Claim Farmer NPC & auto-collection system. |
+| `farmer.purchaseCost` | Double | `1500.0` | Vault cost to unlock a Farmer for a claim. |
+| `farmer.maxLevel` | Integer | `5` | Maximum storage upgrade tier. |
+| `farmer.levelLimits` | List | `[256, 512, 1024, 2048, 4096]` | Per-item storage capacity for each tier. |
+| `farmer.upgradeCosts` | List | `[1000, 2500, 5000, 10000]` | Upgrade cost per tier transition. |
+| `farmer.sellEnabled` | Boolean | `false` | Enables selling stored items directly from the Farmer GUI using `farmer.sellPrices`. |
+| `farmer.deleteOverflowWhenFull` | Boolean | `false` | When `true`, excess farm drops are removed once storage is full (player death drops and broken containers are always exempt). |
+| `farmer.ignorePlayerDrops` | Boolean | `true` | Prevents the Farmer from collecting items manually dropped by players. |
 
 ### Inactive Claim Auto-Decay
 

@@ -2,6 +2,7 @@ package org.ayosynk.landClaimPlugin.managers;
 
 import org.ayosynk.landClaimPlugin.LandClaimPlugin;
 import org.ayosynk.landClaimPlugin.hooks.combat.CombatHook;
+import org.ayosynk.landClaimPlugin.hooks.combat.CombatLogXHook;
 import org.ayosynk.landClaimPlugin.hooks.combat.DeluxeCombatHook;
 import org.ayosynk.landClaimPlugin.hooks.combat.EternalCombatHook;
 import org.ayosynk.landClaimPlugin.hooks.combat.PvPManagerHook;
@@ -42,6 +43,14 @@ public class CombatManager {
                 plugin.getLogger().info("Hooked into EternalCombat for combat tagging!");
             } catch (Throwable t) {
                 plugin.getLogger().warning("Failed to hook into EternalCombat: " + t.getMessage());
+            }
+        }
+        if (plugin.getServer().getPluginManager().getPlugin("CombatLogX") != null) {
+            try {
+                activeHooks.add(new CombatLogXHook());
+                plugin.getLogger().info("Hooked into CombatLogX for combat tagging!");
+            } catch (Throwable t) {
+                plugin.getLogger().warning("Failed to hook into CombatLogX: " + t.getMessage());
             }
         }
     }

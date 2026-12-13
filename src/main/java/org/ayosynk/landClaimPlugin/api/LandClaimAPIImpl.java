@@ -63,7 +63,8 @@ public class LandClaimAPIImpl implements LandClaimAPI {
 
     @Override
     public boolean isLocationClaimed(Location location) {
-        return getClaimManager().isChunkClaimed(new ChunkPosition(location.getChunk()));
+        if (location == null || location.getWorld() == null) return false;
+        return getClaimManager().isChunkClaimed(new ChunkPosition(location));
     }
 
     @Override
@@ -78,7 +79,8 @@ public class LandClaimAPIImpl implements LandClaimAPI {
 
     @Override
     public ClaimProfile getClaimAt(Location location) {
-        return getClaimManager().getProfileAt(new ChunkPosition(location.getChunk()));
+        if (location == null || location.getWorld() == null) return null;
+        return getClaimManager().getProfileAt(new ChunkPosition(location));
     }
 
     @Override
@@ -182,7 +184,10 @@ public class LandClaimAPIImpl implements LandClaimAPI {
             return false;
         }
 
-        ChunkPosition pos = new ChunkPosition(location.getChunk());
+        if (location == null || location.getWorld() == null) {
+            return false;
+        }
+        ChunkPosition pos = new ChunkPosition(location);
         if (getClaimManager().isChunkClaimed(pos)) {
             return false;
         }
@@ -209,7 +214,9 @@ public class LandClaimAPIImpl implements LandClaimAPI {
             return false;
         }
 
-        ChunkPosition pos = new ChunkPosition(location.getChunk());
+        if (location == null || location.getWorld() == null) {
+            return false;
+        }
         return getClaimManager().unclaimChunk(location.getChunk());
     }
 

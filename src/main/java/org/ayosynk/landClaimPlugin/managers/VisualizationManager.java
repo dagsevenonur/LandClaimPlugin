@@ -19,7 +19,6 @@ import org.joml.Vector3f;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class VisualizationManager {
     private final LandClaimPlugin plugin;
@@ -27,8 +26,12 @@ public class VisualizationManager {
     private final ConfigManager configManager;
 
     private static final int MAX_CACHE_ENTRIES = 100;
-    private final Map<UUID, Map<String, Set<Edge>>> mergedEdgesCache = new ConcurrentHashMap<>();
-    private final AtomicInteger cacheSize = new AtomicInteger(0);
+    private static final double MAX_DISPLAY_DISTANCE = 96.0;
+    private static final double MAX_DISPLAY_DIST_SQ = MAX_DISPLAY_DISTANCE * MAX_DISPLAY_DISTANCE;
+    private static final int MAX_DISPLAY_ENTITIES = 256;
+
+    // Access-ordered LRU cache guarded by synchronized(mergedEdgesCache)
+    private final Map<UUID, Map<String, Set<Edge>>> mergedEdgesCache = new LinkedHashMap<>(MAX_CACHE_ENTRIES + 1, 0.75f, true);
 
     private final Map<UUID, Boolean> visualizationActive = new ConcurrentHashMap<>();
     private final Map<UUID, Long> temporaryTimers = new ConcurrentHashMap<>();
@@ -139,8 +142,8 @@ public class VisualizationManager {
     }
 
     public void invalidateCache(UUID playerId) {
-        if (mergedEdgesCache.remove(playerId) != null) {
-            cacheSize.decrementAndGet();
+        synchronized (mergedEdgesCache) {
+            mergedEdgesCache.remove(playerId);
         }
         if (activeDisplays.containsKey(playerId)) {
             Player player = Bukkit.getPlayer(playerId);
@@ -165,7 +168,7 @@ public class VisualizationManager {
         }
 
         // Also include the claim the player is currently standing in
-        ChunkPosition currentChunk = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition currentChunk = new ChunkPosition(player.getLocation());
         ClaimProfile currentProfile = claimManager.getProfileAt(currentChunk);
         if (currentProfile != null) {
             claims.addAll(currentProfile.getOwnedChunks());
@@ -259,7 +262,7 @@ public class VisualizationManager {
         if (profile != null) {
             claims.addAll(profile.getOwnedChunks());
         }
-        ChunkPosition currentChunk = new ChunkPosition(player.getLocation().getChunk());
+        ChunkPosition currentChunk = new ChunkPosition(player.getLocation());
         ClaimProfile currentProfile = claimManager.getProfileAt(currentChunk);
         if (currentProfile != null) {
             claims.addAll(currentProfile.getOwnedChunks());
@@ -281,7 +284,6 @@ public class VisualizationManager {
         }
 
         Particle.DustOptions dustOptions = new Particle.DustOptions(color, 1.0f);
-        World world = player.getWorld();
         double y = player.getLocation().getY() + 0.5;
 
         // Only render particles near the player (within 64 blocks)
@@ -312,7 +314,8 @@ public class VisualizationManager {
                 if (distSq > maxDistSq)
                     continue;
 
-                world.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dustOptions);
+                // Send particle only to the viewing player instead of broadcasting to the entire world
+                player.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dustOptions);
             }
         }
     }
@@ -342,12 +345,35 @@ public class VisualizationManager {
         // On Folia, spawning entities and showing them to a player must run on the player's
         // region thread. The work is region-mutating (world.spawn, player.showEntity).
         FoliaScheduler.runForPlayer(plugin, player, () -> {
+            if (!player.isOnline()) return;
+
             final org.bukkit.block.data.BlockData blockData = Bukkit.createBlockData(material);
             final org.joml.AxisAngle4f emptyRotation = new org.joml.AxisAngle4f();
+            Location playerLoc = player.getLocation();
+            double px = playerLoc.getX();
+            double pz = playerLoc.getZ();
+            double playerY = playerLoc.getY();
 
             for (Edge edge : edges) {
+                if (displays.size() >= MAX_DISPLAY_ENTITIES) {
+                    break;
+                }
+
+                double midX = (edge.x1() + edge.x2()) * 0.5;
+                double midZ = (edge.z1() + edge.z2()) * 0.5;
+                double distSq = (midX - px) * (midX - px) + (midZ - pz) * (midZ - pz);
+                if (distSq > MAX_DISPLAY_DIST_SQ) {
+                    continue;
+                }
+
                 double minX = Math.min(edge.x1(), edge.x2());
                 double minZ = Math.min(edge.z1(), edge.z2());
+
+                // Never force synchronous chunk loads just to display borders
+                if (!world.isChunkLoaded(((int) Math.floor(minX)) >> 4, ((int) Math.floor(minZ)) >> 4)) {
+                    continue;
+                }
+
                 double lengthX = Math.abs(edge.x2() - edge.x1());
                 double lengthZ = Math.abs(edge.z2() - edge.z1());
 
@@ -355,7 +381,6 @@ public class VisualizationManager {
                 float scaleZ = (float) (lengthZ == 0 ? 0.05f : lengthZ);
                 float scaleY = 384f;
 
-                double playerY = player.getLocation().getY();
                 Location loc = new Location(world, minX, playerY, minZ);
 
                 BlockDisplay display = world.spawn(loc, BlockDisplay.class, e -> {
@@ -420,9 +445,9 @@ public class VisualizationManager {
     // --- Caching and Edge Merging ---
 
     private Set<Edge> getMergedEdges(UUID playerId, String worldName, Set<ChunkPosition> claims) {
-        if (mergedEdgesCache.containsKey(playerId)) {
+        synchronized (mergedEdgesCache) {
             Map<String, Set<Edge>> worldCache = mergedEdgesCache.get(playerId);
-            if (worldCache.containsKey(worldName)) {
+            if (worldCache != null && worldCache.containsKey(worldName)) {
                 return worldCache.get(worldName);
             }
         }
@@ -461,26 +486,29 @@ public class VisualizationManager {
     }
 
     private void cacheEdges(UUID playerId, String worldName, Set<Edge> edges) {
-        if (!mergedEdgesCache.containsKey(playerId) && cacheSize.get() >= MAX_CACHE_ENTRIES) {
-            evictOldestCacheEntry();
-        }
-
-        boolean isNewPlayer = !mergedEdgesCache.containsKey(playerId);
-        mergedEdgesCache.computeIfAbsent(playerId, k -> new HashMap<>()).put(worldName, edges);
-
-        if (isNewPlayer) {
-            cacheSize.incrementAndGet();
+        synchronized (mergedEdgesCache) {
+            if (!mergedEdgesCache.containsKey(playerId) && mergedEdgesCache.size() >= MAX_CACHE_ENTRIES) {
+                evictOldestCacheEntryLocked();
+            }
+            mergedEdgesCache.computeIfAbsent(playerId, k -> new HashMap<>()).put(worldName, edges);
         }
     }
 
-    private void evictOldestCacheEntry() {
-        Iterator<UUID> iterator = mergedEdgesCache.keySet().iterator();
-        if (iterator.hasNext()) {
-            UUID toRemove = iterator.next();
-            if (Bukkit.getPlayer(toRemove) == null) {
-                mergedEdgesCache.remove(toRemove);
-                cacheSize.decrementAndGet();
+    private void evictOldestCacheEntryLocked() {
+        UUID fallbackOldest = null;
+        for (UUID candidate : mergedEdgesCache.keySet()) {
+            if (fallbackOldest == null) {
+                fallbackOldest = candidate;
             }
+            // Prefer evicting an offline player's LRU entry first
+            if (Bukkit.getPlayer(candidate) == null) {
+                mergedEdgesCache.remove(candidate);
+                return;
+            }
+        }
+        // All cached players are online; evict the strict LRU head to guarantee bounded size
+        if (fallbackOldest != null) {
+            mergedEdgesCache.remove(fallbackOldest);
         }
     }
 
@@ -496,8 +524,8 @@ public class VisualizationManager {
         visualizationActive.remove(playerId);
         temporaryTimers.remove(playerId);
         clearDisplays(playerId);
-        if (mergedEdgesCache.remove(playerId) != null) {
-            cacheSize.decrementAndGet();
+        synchronized (mergedEdgesCache) {
+            mergedEdgesCache.remove(playerId);
         }
     }
 

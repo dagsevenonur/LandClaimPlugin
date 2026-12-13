@@ -57,7 +57,12 @@ public class AbandonCommand implements LandClaimCommand {
                     if (GeyserFormHelper.shouldUseForms(player)) {
                         showAbandonForm(player, profile);
                     } else {
-                        performAbandon(player, profile);
+                        FoliaScheduler.runForPlayer(plugin, player, () ->
+                                org.ayosynk.landClaimPlugin.gui.ConfirmationGUI.open(
+                                        player,
+                                        "<red>Abandon Claim?",
+                                        () -> FoliaScheduler.runForPlayer(plugin, player, () -> performAbandon(player, profile)),
+                                        () -> {}));
                     }
                 }));
     }

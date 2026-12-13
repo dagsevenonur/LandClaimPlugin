@@ -14,6 +14,8 @@ All commands use `/claim` (alias: `/c`) as the base.
 | `/claim map` | Receive the held live Territory Map item (alias: `/claim minimap`) |
 | `/claim menu` | Open the main claim management GUI |
 | `/claim info` | View info about the claim at your location |
+| `/claim list` | List all chunks in your active claim profile grouped by world |
+| `/farmer` *(alias: `/ciftci`)* | Open your claim's Farmer storage or purchase GUI |
 | `/claim visible` | Toggle claim boundary visualization |
 | `/claim toggle <mode>` | Switch visualization mode (`display_entities`, `particles`, `off`) |
 | `/claim visualization <mode>` | Alias for `/claim toggle` |
@@ -57,8 +59,8 @@ These commands respect the same permission checks as clicking the GUI buttons.
 | `/claim member invite <player>` | Invite a player to join your claim |
 | `/claim member kick <player>` | Remove a member from your claim |
 | `/claim member list` | List all members and their roles |
-| `/claim accept <name>` | Accept a pending member invitation |
-| `/claim deny <name>` | Deny a pending member invitation |
+| `/claim accept` | Accept a pending member invitation |
+| `/claim deny` | Deny a pending member invitation |
 | `/claim leave <claim name>` | Leave a claim you are a member or trusted player of |
 
 ## Trust Commands
@@ -167,7 +169,8 @@ The `/claim admin add chunk` command is fully compatible with **DeluxeMenus** an
 | `landclaim.unclaimall` | Unclaim all land | `true` |
 | `landclaim.leave` | Leave a claim | `true` |
 | `landclaim.menu.*` | Access to all GUI menus | `true` |
-| `landclaim.menu.<menu>` | Access to a specific GUI menu (e.g. `mainmenu`, `claimsettings`, `membermanagement`, `rolemanagement`, `trustmanagement`, `visitorsettings`, `allymanagement`, `claimmap`, `warpmanagement`, `profileselector`) | `true` |
+| `landclaim.menu.<menu>` | Access to a specific GUI menu (e.g. `main`, `settings`, `members`, `roles`, `trusted`, `visitors`, `allies`, `warps`, `profiles`) | `true` |
+| `landclaim.farmer` | Access to the Claim Farmer feature (`/farmer`, `/ciftci`) | `true` |
 | `landclaim.limit.<n>` | Override the chunk claim limit | `false` |
 | `landclaim.list` | List claims | `true` |
 | `landclaim.warps.limit.<n>` | Override the warps limit | `false` |
