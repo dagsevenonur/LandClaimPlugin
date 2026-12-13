@@ -1,15 +1,16 @@
 package org.ayosynk.landClaimPlugin.models;
 
-import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Role {
     private final UUID id;
     private final UUID ownerId;
     private String name;
     private int priority;
-    private final Set<String> flags = new HashSet<>();
+    private final Set<String> flags = ConcurrentHashMap.newKeySet();
 
     public Role(UUID id, UUID ownerId, String name, int priority) {
         this.id = id;
@@ -47,14 +48,18 @@ public class Role {
     }
 
     public void addFlag(String flag) {
-        flags.add(flag.toLowerCase());
+        if (flag != null && !flag.isBlank()) {
+            flags.add(flag.toLowerCase(Locale.ROOT));
+        }
     }
 
     public void removeFlag(String flag) {
-        flags.remove(flag.toLowerCase());
+        if (flag != null) {
+            flags.remove(flag.toLowerCase(Locale.ROOT));
+        }
     }
 
     public boolean hasFlag(String flag) {
-        return flags.contains(flag.toLowerCase());
+        return flag != null && flags.contains(flag.toLowerCase(Locale.ROOT));
     }
 }

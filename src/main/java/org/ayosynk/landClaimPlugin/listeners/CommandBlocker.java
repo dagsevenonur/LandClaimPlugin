@@ -28,10 +28,12 @@ public class CommandBlocker implements Listener {
         if (player.hasPermission("landclaim.admin"))
             return;
 
-        String command = event.getMessage().split(" ")[0].substring(1).toLowerCase();
+        String rawCommand = event.getMessage().split(" ")[0].substring(1).toLowerCase(java.util.Locale.ROOT);
+        int colonIdx = rawCommand.indexOf(':');
+        String command = colonIdx >= 0 ? rawCommand.substring(colonIdx + 1) : rawCommand;
 
         List<String> blockedCommands = plugin.getConfigManager().getBlockedCommands();
-        if (blockedCommands.isEmpty() || !blockedCommands.contains(command)) {
+        if (blockedCommands.isEmpty() || (!blockedCommands.contains(command) && !blockedCommands.contains(rawCommand))) {
             return;
         }
 
@@ -45,7 +47,8 @@ public class CommandBlocker implements Listener {
             return;
         }
 
-        if (!PermissionResolver.getPlayerStatus(profile, player.getUniqueId()).equals("visitor")) {
+        String status = PermissionResolver.getPlayerStatus(profile, player.getUniqueId());
+        if (!status.equals("visitor") && !status.equals("banned")) {
             return;
         }
 

@@ -97,7 +97,7 @@ public class VisualizationManager {
             boolean inTemp = temporaryTimers.containsKey(playerId);
             if (!inActive && !inTemp) return;
 
-            ClaimProfile profile = claimManager.getProfile(playerId);
+            ClaimProfile profile = claimManager.getActiveProfile(player);
             if (profile == null) return;
             String visMode = profile.getVisualizationMode();
             if (org.ayosynk.landClaimPlugin.util.GeyserHelper.isBedrockPlayer(player)) {
@@ -157,9 +157,9 @@ public class VisualizationManager {
 
         clearDisplays(playerId);
 
-        // Collect chunks from player's own profile
+        // Collect chunks from player's active profile
         Set<ChunkPosition> claims = new HashSet<>();
-        ClaimProfile ownProfile = claimManager.getProfile(playerId);
+        ClaimProfile ownProfile = claimManager.getActiveProfile(player);
         if (ownProfile != null) {
             claims.addAll(ownProfile.getOwnedChunks());
         }
@@ -207,7 +207,7 @@ public class VisualizationManager {
         }
 
         if (profile != null && profile.getClaimColor() != null) {
-            Material mapped = HEX_TO_GLASS.get(profile.getClaimColor().toUpperCase());
+            Material mapped = HEX_TO_GLASS.get(profile.getClaimColor().toUpperCase(Locale.ROOT));
             if (mapped != null)
                 return mapped;
 

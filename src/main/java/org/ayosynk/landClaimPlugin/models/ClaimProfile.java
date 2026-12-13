@@ -1,10 +1,10 @@
 package org.ayosynk.landClaimPlugin.models;
 
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A single global claim profile per player.
@@ -20,14 +20,14 @@ public class ClaimProfile {
     private String name;
     private String ownerAlias;
 
-    private final Set<ChunkPosition> ownedChunks = new HashSet<>();
-    private final Set<String> visitorFlags = new HashSet<>();
-    private final Map<UUID, Set<String>> trustedPlayerFlags = new HashMap<>();
-    private final Map<String, Role> roles = new HashMap<>();
-    private final Map<UUID, String> memberRoles = new HashMap<>();
-    private final Map<UUID, Set<String>> allyFlags = new HashMap<>();
-    private final Set<UUID> bannedPlayers = new HashSet<>();
-    private final Map<String, Warp> warps = new HashMap<>();
+    private final Set<ChunkPosition> ownedChunks = ConcurrentHashMap.newKeySet();
+    private final Set<String> visitorFlags = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Set<String>> trustedPlayerFlags = new ConcurrentHashMap<>();
+    private final Map<String, Role> roles = new ConcurrentHashMap<>();
+    private final Map<UUID, String> memberRoles = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<String>> allyFlags = new ConcurrentHashMap<>();
+    private final Set<UUID> bannedPlayers = ConcurrentHashMap.newKeySet();
+    private final Map<String, Warp> warps = new ConcurrentHashMap<>();
     private String claimColor; // Hex color string, e.g. "#00FF00", nullable (falls back to default)
     private String visualizationMode = "DISPLAY_ENTITY"; // "DISPLAY_ENTITY" or "PARTICLE"
 
@@ -89,13 +89,29 @@ public class ClaimProfile {
         memberRole.addFlag("USE_WORKSTATIONS");
         memberRole.addFlag("USE_BEDS");
         memberRole.addFlag("USE_REDSTONE");
+        memberRole.addFlag("USE_LECTERNS");
+        memberRole.addFlag("USE_BELLS");
         memberRole.addFlag("DAMAGE_MONSTERS");
         memberRole.addFlag("DAMAGE_ANIMALS");
+        memberRole.addFlag("TRADE_VILLAGERS");
+        memberRole.addFlag("RIDE_VEHICLES");
+        memberRole.addFlag("MOUNT_ANIMALS");
+        memberRole.addFlag("USE_ENDER_PEARLS");
+        memberRole.addFlag("USE_CHORUS_FRUIT");
+        memberRole.addFlag("PICKUP_ITEMS");
+        memberRole.addFlag("DROP_ITEMS");
         memberRole.addFlag("USE_FARMER");
-        this.roles.put(memberRole.getName().toLowerCase(), memberRole);
+        this.roles.put(memberRole.getName().toLowerCase(Locale.ROOT), memberRole);
 
         // Default CoOwner Role (All Permissions)
         Role coOwnerRole = new Role(UUID.randomUUID(), this.profileId, "CoOwner", 10);
+        coOwnerRole.addFlag("BLOCK_BREAK");
+        coOwnerRole.addFlag("BLOCK_PLACE");
+        coOwnerRole.addFlag("BLOCK_IGNITE");
+        coOwnerRole.addFlag("USE_BUCKETS");
+        coOwnerRole.addFlag("USE_FERTILIZER");
+        coOwnerRole.addFlag("MODIFY_SIGNS");
+        coOwnerRole.addFlag("TRAMPLE_CROPS");
         coOwnerRole.addFlag("USE_DOORS");
         coOwnerRole.addFlag("USE_TRAPDOORS");
         coOwnerRole.addFlag("USE_FENCE_GATES");
@@ -103,26 +119,34 @@ public class ClaimProfile {
         coOwnerRole.addFlag("USE_WORKSTATIONS");
         coOwnerRole.addFlag("USE_BEDS");
         coOwnerRole.addFlag("USE_REDSTONE");
+        coOwnerRole.addFlag("USE_LECTERNS");
+        coOwnerRole.addFlag("USE_BELLS");
+        coOwnerRole.addFlag("DAMAGE_ANIMALS");
+        coOwnerRole.addFlag("DAMAGE_MONSTERS");
+        coOwnerRole.addFlag("BREED_ANIMALS");
+        coOwnerRole.addFlag("SHEAR_ENTITIES");
+        coOwnerRole.addFlag("TRADE_VILLAGERS");
+        coOwnerRole.addFlag("FEED_ANIMALS");
+        coOwnerRole.addFlag("LEASH_ENTITIES");
+        coOwnerRole.addFlag("MODIFY_ARMOR_STANDS");
+        coOwnerRole.addFlag("MODIFY_ITEM_FRAMES");
+        coOwnerRole.addFlag("RIDE_VEHICLES");
+        coOwnerRole.addFlag("MOUNT_ANIMALS");
+        coOwnerRole.addFlag("PLACE_VEHICLES");
+        coOwnerRole.addFlag("DESTROY_VEHICLES");
+        coOwnerRole.addFlag("USE_ENDER_PEARLS");
+        coOwnerRole.addFlag("USE_CHORUS_FRUIT");
+        coOwnerRole.addFlag("PICKUP_ITEMS");
+        coOwnerRole.addFlag("DROP_ITEMS");
+        coOwnerRole.addFlag("CLAIM_LAND");
         coOwnerRole.addFlag("MANAGE_MEMBERS");
         coOwnerRole.addFlag("MANAGE_ROLES");
         coOwnerRole.addFlag("MANAGE_SETTINGS");
         coOwnerRole.addFlag("ADMIN_MENU");
-        coOwnerRole.addFlag("USE_BUCKETS");
-        coOwnerRole.addFlag("TRAMPLE_CROPS");
-        coOwnerRole.addFlag("BLOCK_BREAK");
-        coOwnerRole.addFlag("BLOCK_PLACE");
-        coOwnerRole.addFlag("BLOCK_IGNITE");
-        coOwnerRole.addFlag("INTERACT_ENTITIES");
-        coOwnerRole.addFlag("HARM_ENTITIES");
-        coOwnerRole.addFlag("MANAGE_VEHICLES");
         coOwnerRole.addFlag("WARP_MANAGE");
-        coOwnerRole.addFlag("MODIFY_SIGNS");
-        coOwnerRole.addFlag("USE_FERTILIZER");
-        coOwnerRole.addFlag("USE_LEASHES");
-        coOwnerRole.addFlag("INTERACT_VILLAGERS");
         coOwnerRole.addFlag("USE_FARMER");
         coOwnerRole.addFlag("MANAGE_FARMER");
-        this.roles.put(coOwnerRole.getName().toLowerCase(), coOwnerRole);
+        this.roles.put(coOwnerRole.getName().toLowerCase(Locale.ROOT), coOwnerRole);
     }
 
     // --- Owner ---
@@ -218,15 +242,19 @@ public class ClaimProfile {
     }
 
     public boolean hasVisitorFlag(String flag) {
-        return visitorFlags.contains(flag.toUpperCase());
+        return flag != null && visitorFlags.contains(flag.toUpperCase(Locale.ROOT));
     }
 
     public void addVisitorFlag(String flag) {
-        visitorFlags.add(flag.toUpperCase());
+        if (flag != null && !flag.isBlank()) {
+            visitorFlags.add(flag.toUpperCase(Locale.ROOT));
+        }
     }
 
     public void removeVisitorFlag(String flag) {
-        visitorFlags.remove(flag.toUpperCase());
+        if (flag != null) {
+            visitorFlags.remove(flag.toUpperCase(Locale.ROOT));
+        }
     }
 
     // --- Trusted Players (per-player permission overrides) ---
@@ -244,11 +272,19 @@ public class ClaimProfile {
     }
 
     public void setTrustedFlags(UUID playerId, Set<String> flags) {
-        trustedPlayerFlags.put(playerId, flags);
+        Set<String> safeFlags = ConcurrentHashMap.newKeySet();
+        if (flags != null) {
+            for (String f : flags) {
+                if (f != null && !f.isBlank()) {
+                    safeFlags.add(f.toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+        trustedPlayerFlags.put(playerId, safeFlags);
     }
 
     public void addTrustedPlayer(UUID playerId) {
-        trustedPlayerFlags.putIfAbsent(playerId, new HashSet<>());
+        trustedPlayerFlags.putIfAbsent(playerId, ConcurrentHashMap.newKeySet());
     }
 
     public void removeTrustedPlayer(UUID playerId) {
@@ -262,15 +298,43 @@ public class ClaimProfile {
     }
 
     public Role getRoleByName(String name) {
-        return roles.get(name.toLowerCase());
+        if (name == null) return null;
+        return roles.get(name.toLowerCase(Locale.ROOT));
     }
 
     public void addRole(Role role) {
-        roles.put(role.getName().toLowerCase(), role);
+        if (role == null || role.getName() == null) return;
+        roles.put(role.getName().toLowerCase(Locale.ROOT), role);
     }
 
     public void removeRole(String name) {
-        roles.remove(name.toLowerCase());
+        if (name == null) return;
+        roles.remove(name.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Atomically renames an existing role in this profile, re-keying the role map
+     * and updating every member assigned to the old role name.
+     */
+    public void renameRole(Role role, String newName) {
+        if (role == null || newName == null || newName.isBlank()) return;
+        String oldName = role.getName();
+        String oldKey = oldName != null ? oldName.toLowerCase(Locale.ROOT) : null;
+        String newKey = newName.toLowerCase(Locale.ROOT);
+
+        if (oldKey != null && roles.get(oldKey) == role) {
+            roles.remove(oldKey);
+        }
+        role.setName(newName);
+        roles.put(newKey, role);
+
+        if (oldName != null) {
+            for (Map.Entry<UUID, String> entry : memberRoles.entrySet()) {
+                if (oldName.equalsIgnoreCase(entry.getValue())) {
+                    entry.setValue(newName);
+                }
+            }
+        }
     }
 
     // --- Member Roles (player → role assignment) ---
@@ -314,11 +378,19 @@ public class ClaimProfile {
     }
 
     public void setAllyFlags(UUID allyOwnerId, Set<String> flags) {
-        allyFlags.put(allyOwnerId, flags);
+        Set<String> safeFlags = ConcurrentHashMap.newKeySet();
+        if (flags != null) {
+            for (String f : flags) {
+                if (f != null && !f.isBlank()) {
+                    safeFlags.add(f.toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+        allyFlags.put(allyOwnerId, safeFlags);
     }
 
     public void addAlly(UUID allyOwnerId) {
-        allyFlags.putIfAbsent(allyOwnerId, new HashSet<>());
+        allyFlags.putIfAbsent(allyOwnerId, ConcurrentHashMap.newKeySet());
     }
 
     public void removeAlly(UUID allyOwnerId) {
@@ -358,15 +430,18 @@ public class ClaimProfile {
     }
 
     public Warp getWarp(String name) {
-        return warps.get(name.toLowerCase());
+        if (name == null) return null;
+        return warps.get(name.toLowerCase(Locale.ROOT));
     }
 
     public void addWarp(Warp warp) {
-        warps.put(warp.getName().toLowerCase(), warp);
+        if (warp == null || warp.getName() == null) return;
+        warps.put(warp.getName().toLowerCase(Locale.ROOT), warp);
     }
 
     public void removeWarp(String name) {
-        warps.remove(name.toLowerCase());
+        if (name == null) return;
+        warps.remove(name.toLowerCase(Locale.ROOT));
     }
 
     // --- Claim Color ---

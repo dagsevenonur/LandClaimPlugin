@@ -491,11 +491,10 @@ public class ClaimCommand implements LandClaimCommand {
         UUID playerId = player.getUniqueId();
 
         if (profile != null) {
-            UUID ownerId = claimManager.getChunkOwner(pos);
             String ownerName = profile.getColoredOwnerName();
             String claimName = profile.getColoredName();
 
-            if (playerId.equals(ownerId)) {
+            if (profile.isOwner(playerId)) {
                 message = configManager.getActionBarMessage("actionbar-owned-by-you")
                         .replace("<claim>", claimName)
                         .replace("<name>", claimName);
@@ -534,8 +533,7 @@ public class ClaimCommand implements LandClaimCommand {
         }
 
         if (!configManager.isMultiProfilesEnabled()) {
-            ClaimProfile existing = claimManager.getProfile(playerId);
-            if (existing != null) {
+            if (!claimManager.getOwnedProfiles(playerId).isEmpty()) {
                 player.sendMessage(configManager.getMessage("already-has-profile"));
                 return;
             }
@@ -1015,7 +1013,7 @@ public class ClaimCommand implements LandClaimCommand {
         }
 
         // Resolve color: try named color first, then hex
-        String hex = NAMED_COLORS.get(colorInput.toLowerCase());
+        String hex = NAMED_COLORS.get(colorInput.toLowerCase(java.util.Locale.ROOT));
         if (hex == null) {
             // Try as hex code
             hex = colorInput.startsWith("#") ? colorInput : "#" + colorInput;
@@ -1025,7 +1023,7 @@ public class ClaimCommand implements LandClaimCommand {
             }
         }
 
-        profile.setClaimColor(hex.toUpperCase());
+        profile.setClaimColor(hex.toUpperCase(java.util.Locale.ROOT));
         claimManager.saveAndSync(profile);
 
         // Refresh hooks and visualization

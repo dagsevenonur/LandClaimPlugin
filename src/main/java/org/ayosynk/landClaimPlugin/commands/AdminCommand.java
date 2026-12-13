@@ -174,9 +174,10 @@ public class AdminCommand implements LandClaimCommand {
                         org.ayosynk.landClaimPlugin.models.ChunkPosition pos = new org.ayosynk.landClaimPlugin.models.ChunkPosition(player.getLocation());
 
                         if (claimManager.isChunkClaimed(pos)) {
-                            UUID ownerId = claimManager.getChunkOwner(pos);
-                            ClaimProfile existingProfile = claimManager.getProfile(ownerId);
-                            String ownerName = existingProfile != null ? existingProfile.getDisplayOwnerName() : Bukkit.getOfflinePlayer(ownerId).getName();
+                            ClaimProfile existingProfile = claimManager.getProfileAt(pos);
+                            UUID ownerId = existingProfile != null ? existingProfile.getOwnerId() : claimManager.getChunkOwner(pos);
+                            String ownerName = existingProfile != null ? existingProfile.getDisplayOwnerName()
+                                    : (ownerId != null ? Bukkit.getOfflinePlayer(ownerId).getName() : null);
                             player.sendMessage(configManager.getMessage("admin-already-claimed", "<owner>", ownerName != null ? ownerName : "Unknown"));
                             return;
                         }
@@ -872,7 +873,7 @@ public class AdminCommand implements LandClaimCommand {
             return;
         }
 
-        ClaimProfile profile = claimManager.getProfile(target.getUniqueId());
+        ClaimProfile profile = resolveOwnerPrimaryProfile(target.getUniqueId());
         if (profile == null) {
             player.sendMessage(configManager.getMessage("no-profile-found"));
             return;
@@ -882,6 +883,21 @@ public class AdminCommand implements LandClaimCommand {
         player.sendMessage(configManager.getMessage("admin-editing-profile", "<player>", target.getName()));
     }
 
+    private ClaimProfile resolveOwnerPrimaryProfile(UUID ownerId) {
+        Player online = Bukkit.getPlayer(ownerId);
+        if (online != null) {
+            ClaimProfile active = claimManager.getActiveProfile(online);
+            if (active != null && active.isOwner(ownerId)) {
+                return active;
+            }
+        }
+        List<ClaimProfile> owned = claimManager.getOwnedProfiles(ownerId);
+        if (!owned.isEmpty()) {
+            return owned.get(0);
+        }
+        return claimManager.getProfile(ownerId);
+    }
+
     private void adminEditProfile(Player sender, String ownerName) {
         OfflinePlayer target = resolveSinglePlayer(sender, ownerName);
         if (target == null || target.getUniqueId() == null) {
@@ -889,7 +905,7 @@ public class AdminCommand implements LandClaimCommand {
             return;
         }
 
-        ClaimProfile profile = claimManager.getProfile(target.getUniqueId());
+        ClaimProfile profile = resolveOwnerPrimaryProfile(target.getUniqueId());
         if (profile == null) {
             sender.sendMessage(configManager.getMessage("no-profile-found"));
             return;
@@ -908,7 +924,7 @@ public class AdminCommand implements LandClaimCommand {
         }
 
         FoliaScheduler.runAsync(plugin, () -> {
-            ClaimProfile profile = claimManager.getProfile(owner.getUniqueId());
+            ClaimProfile profile = resolveOwnerPrimaryProfile(owner.getUniqueId());
             if (profile == null) {
                 sender.sendMessage(configManager.getMessage("no-profile-found"));
                 return;
@@ -941,7 +957,7 @@ public class AdminCommand implements LandClaimCommand {
         }
 
         FoliaScheduler.runAsync(plugin, () -> {
-            ClaimProfile profile = claimManager.getProfile(owner.getUniqueId());
+            ClaimProfile profile = resolveOwnerPrimaryProfile(owner.getUniqueId());
             if (profile == null) {
                 sender.sendMessage(configManager.getMessage("no-profile-found"));
                 return;

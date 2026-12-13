@@ -50,13 +50,19 @@ public class PublicWarpsGUI {
 
                         List<GuiItem> contentItems = new ArrayList<>();
                         for (Map.Entry<UUID, Warp> entry : entries) {
-                                UUID ownerId = entry.getKey();
+                                UUID profileId = entry.getKey();
                                 Warp warp = entry.getValue();
-                                final UUID finalOwnerId = ownerId;
                                 final Warp finalWarp = warp;
-                                String ownerName = Bukkit.getOfflinePlayer(ownerId).getName();
-                                if (ownerName == null)
-                                        ownerName = ownerId.toString();
+                                ClaimProfile ownerProfile = plugin.getClaimManager().getProfileById(profileId);
+                                String ownerName;
+                                if (ownerProfile != null) {
+                                        ownerName = ownerProfile.getDisplayOwnerName();
+                                } else {
+                                        ownerName = Bukkit.getOfflinePlayer(profileId).getName();
+                                        if (ownerName == null) {
+                                                ownerName = profileId.toString();
+                                        }
+                                }
                                 final String finalOwnerName = ownerName;
 
                                 contentItems.add(new GuiItem() {

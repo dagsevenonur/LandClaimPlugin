@@ -45,12 +45,12 @@ public class WarpManager {
     }
 
     public boolean setWarp(UUID ownerId, String name, Location location, Material icon, boolean isPublic) {
-        Map<String, Warp> warps = playerWarps.computeIfAbsent(ownerId, k -> new HashMap<>());
-        String key = name.toLowerCase();
+        Map<String, Warp> warps = playerWarps.computeIfAbsent(ownerId, k -> new ConcurrentHashMap<>());
+        String key = name.toLowerCase(Locale.ROOT);
         Warp warp = new Warp(name, location, icon, isPublic);
 
-        ClaimProfile profile = plugin.getClaimManager().getProfile(ownerId);
-        Player player = Bukkit.getPlayer(ownerId);
+        ClaimProfile profile = plugin.getClaimManager().getProfileById(ownerId);
+        Player player = profile != null ? Bukkit.getPlayer(profile.getOwnerId()) : Bukkit.getPlayer(ownerId);
         if (profile != null) {
             org.ayosynk.landClaimPlugin.api.event.WarpCreateEvent event =
                     new org.ayosynk.landClaimPlugin.api.event.WarpCreateEvent(profile, warp, player);
@@ -72,11 +72,11 @@ public class WarpManager {
     public Boolean toggleWarpPublic(UUID ownerId, String name, Player player) {
         Map<String, Warp> warps = playerWarps.get(ownerId);
         if (warps == null) return null;
-        Warp warp = warps.get(name.toLowerCase());
+        Warp warp = warps.get(name.toLowerCase(Locale.ROOT));
         if (warp == null) return null;
         boolean newValue = !warp.isPublic();
 
-        ClaimProfile profile = plugin.getClaimManager().getProfile(ownerId);
+        ClaimProfile profile = plugin.getClaimManager().getProfileById(ownerId);
         if (profile != null) {
             org.ayosynk.landClaimPlugin.api.event.WarpPrivacyChangeEvent event =
                     new org.ayosynk.landClaimPlugin.api.event.WarpPrivacyChangeEvent(profile, warp, player, newValue);
@@ -96,11 +96,11 @@ public class WarpManager {
         if (warps == null)
             return false;
 
-        Warp removed = warps.remove(name.toLowerCase());
+        Warp removed = warps.remove(name.toLowerCase(Locale.ROOT));
         if (removed != null) {
             plugin.getDatabaseManager().getWarpDao().deleteWarp(ownerId, removed.getName());
-            ClaimProfile profile = plugin.getClaimManager().getProfile(ownerId);
-            Player player = Bukkit.getPlayer(ownerId);
+            ClaimProfile profile = plugin.getClaimManager().getProfileById(ownerId);
+            Player player = profile != null ? Bukkit.getPlayer(profile.getOwnerId()) : Bukkit.getPlayer(ownerId);
             if (profile != null) {
                 Bukkit.getPluginManager().callEvent(
                         new org.ayosynk.landClaimPlugin.api.event.WarpDeleteEvent(profile, removed, player));
@@ -110,11 +110,23 @@ public class WarpManager {
         return false;
     }
 
+    /**
+     * Deletes every warp associated with a deleted claim profile from both
+     * memory and database so no orphaned public warps remain.
+     */
+    public void deleteAllWarpsForProfile(UUID profileId) {
+        if (profileId == null) return;
+        playerWarps.remove(profileId);
+        if (plugin.getDatabaseManager() != null && plugin.getDatabaseManager().getWarpDao() != null) {
+            plugin.getDatabaseManager().getWarpDao().deleteAllWarps(profileId);
+        }
+    }
+
     public Warp getWarp(UUID ownerId, String name) {
         Map<String, Warp> warps = playerWarps.get(ownerId);
-        if (warps == null)
+        if (warps == null || name == null)
             return null;
-        return warps.get(name.toLowerCase());
+        return warps.get(name.toLowerCase(Locale.ROOT));
     }
 
     public Map<String, Warp> getWarps(UUID ownerId) {
@@ -152,7 +164,7 @@ public class WarpManager {
      */
     public java.util.Map.Entry<UUID, Warp> findPublicWarp(String name) {
         if (name == null) return null;
-        String needle = name.toLowerCase();
+        String needle = name.toLowerCase(Locale.ROOT);
         for (Map.Entry<UUID, Map<String, Warp>> ownerEntry : playerWarps.entrySet()) {
             Warp warp = ownerEntry.getValue().get(needle);
             if (warp != null && warp.isPublic()) {
@@ -164,7 +176,7 @@ public class WarpManager {
 
     public List<Map.Entry<UUID, Warp>> findAllPublicWarps(String name) {
         if (name == null) return Collections.emptyList();
-        String needle = name.toLowerCase();
+        String needle = name.toLowerCase(Locale.ROOT);
         List<Map.Entry<UUID, Warp>> matches = new ArrayList<>();
         for (Map.Entry<UUID, Map<String, Warp>> ownerEntry : playerWarps.entrySet()) {
             Warp warp = ownerEntry.getValue().get(needle);
@@ -177,31 +189,32 @@ public class WarpManager {
 
     public java.util.Map.Entry<UUID, Warp> findPublicWarpByOwner(String ownerQuery, String name) {
         if (ownerQuery == null || name == null) return null;
-        String needle = name.toLowerCase();
-        String targetOwner = ownerQuery.toLowerCase();
+        String needle = name.toLowerCase(Locale.ROOT);
+        String targetOwner = ownerQuery.toLowerCase(Locale.ROOT);
 
         for (Map.Entry<UUID, Map<String, Warp>> ownerEntry : playerWarps.entrySet()) {
-            UUID ownerId = ownerEntry.getKey();
+            UUID profileId = ownerEntry.getKey();
             Warp warp = ownerEntry.getValue().get(needle);
             if (warp == null || !warp.isPublic()) continue;
 
-            if (ownerId.toString().equalsIgnoreCase(targetOwner)) {
-                return new java.util.AbstractMap.SimpleEntry<>(ownerId, warp);
+            if (profileId.toString().equalsIgnoreCase(targetOwner)) {
+                return new java.util.AbstractMap.SimpleEntry<>(profileId, warp);
             }
 
-            Player online = Bukkit.getPlayer(ownerId);
-            if (online != null && online.getName().equalsIgnoreCase(targetOwner)) {
-                return new java.util.AbstractMap.SimpleEntry<>(ownerId, warp);
-            }
-
-            String offlineName = Bukkit.getOfflinePlayer(ownerId).getName();
-            if (offlineName != null && offlineName.equalsIgnoreCase(targetOwner)) {
-                return new java.util.AbstractMap.SimpleEntry<>(ownerId, warp);
-            }
-
-            ClaimProfile profile = plugin.getClaimManager().getProfile(ownerId);
+            ClaimProfile profile = plugin.getClaimManager().getProfileById(profileId);
             if (profile != null && profile.getName() != null && profile.getName().equalsIgnoreCase(targetOwner)) {
-                return new java.util.AbstractMap.SimpleEntry<>(ownerId, warp);
+                return new java.util.AbstractMap.SimpleEntry<>(profileId, warp);
+            }
+
+            UUID realOwnerId = profile != null ? profile.getOwnerId() : profileId;
+            Player online = Bukkit.getPlayer(realOwnerId);
+            if (online != null && online.getName().equalsIgnoreCase(targetOwner)) {
+                return new java.util.AbstractMap.SimpleEntry<>(profileId, warp);
+            }
+
+            String offlineName = Bukkit.getOfflinePlayer(realOwnerId).getName();
+            if (offlineName != null && offlineName.equalsIgnoreCase(targetOwner)) {
+                return new java.util.AbstractMap.SimpleEntry<>(profileId, warp);
             }
         }
         return null;

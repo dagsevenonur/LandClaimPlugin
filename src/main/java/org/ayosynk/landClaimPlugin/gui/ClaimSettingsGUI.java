@@ -68,16 +68,24 @@ public class ClaimSettingsGUI {
                                                 RoleManagementGUI.open(p, profile, plugin);
                                         }) : GuiHelper.buildSlot(config.filler2.material, config.filler2.name, config.filler2.lore));
 
+                        boolean pvpForceEnabled = plugin.getConfigManager().getPluginConfig().pvp.forceEnabled;
+                        String pvpStatusText = pvpForceEnabled
+                                        ? "<red>Forced On (Locked)"
+                                        : (profile.isPvpEnabled() ? "<green>Enabled" : "<red>Disabled");
                         java.util.List<String> modifiedPvpLore = new java.util.ArrayList<>();
                         for (String line : config.pvpToggle.lore) {
-                                modifiedPvpLore.add(line.replace("<pvp_status>", profile.isPvpEnabled() ? "<green>Enabled" : "<red>Disabled"));
+                                modifiedPvpLore.add(line.replace("<pvp_status>", pvpStatusText));
                         }
                         ingredients.put('W', canManageSettings ? GuiHelper.buildSlot(config.pvpToggle.material, config.pvpToggle.name,
                                         modifiedPvpLore, profile, player, ownerName, claimName, (p, e) -> {
+                                                if (plugin.getConfigManager().getPluginConfig().pvp.forceEnabled) {
+                                                        p.sendMessage(plugin.getConfigManager().getMessage("pvp-force-locked"));
+                                                        return;
+                                                }
                                                 boolean newState = !profile.isPvpEnabled();
                                                 profile.setPvpEnabled(newState);
                                                 profile.setPvpTimerEnd(0); // Permanent via GUI
-                                                plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                                                plugin.getClaimManager().saveAndSync(profile);
                                                 if (plugin.getClaimStoneManager() != null) {
                                                         plugin.getClaimStoneManager().updateHologram(profile);
                                                 }
@@ -108,7 +116,7 @@ public class ClaimSettingsGUI {
                                                 String newMode = "DISPLAY_ENTITY".equals(currentMode) ? "PARTICLE"
                                                                  : "DISPLAY_ENTITY";
                                                 profile.setVisualizationMode(newMode);
-                                                plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                                                plugin.getClaimManager().saveAndSync(profile);
                                                 plugin.getVisualizationManager().invalidateCache(profile.getProfileId());
                                                 p.sendMessage(plugin.getConfigManager().getMessage(
                                                                  "visibility-mode-changed", "<mode>", newMode));

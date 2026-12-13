@@ -95,11 +95,11 @@ public class SquaremapHook {
             String mapWorldId = mapWorld.identifier().asString();
             int[] worldMarkerCount = {0};
 
-            for (UUID playerId : getAllPlayerIds()) {
-                org.ayosynk.landClaimPlugin.models.ClaimProfile profile = claimManager.getProfile(playerId);
+            for (org.ayosynk.landClaimPlugin.models.ClaimProfile profile : claimManager.getAllProfiles()) {
                 if (profile == null)
                     continue;
 
+                UUID profileId = profile.getProfileId();
                 String playerName = profile.getDisplayOwnerName();
                 // SquareMap's identifier is the namespaced key (e.g. "minecraft:overworld") while
                 // ChunkPosition stores the plain Bukkit *level* name (e.g. "world"). Compare both
@@ -121,13 +121,13 @@ public class SquaremapHook {
                         g = Integer.parseInt(hex.substring(2, 4), 16);
                         b = Integer.parseInt(hex.substring(4, 6), 16);
                     } catch (NumberFormatException ex) {
-                        Random rnd = new Random(playerId.getMostSignificantBits());
+                        Random rnd = new Random(profileId.getMostSignificantBits());
                         r = rnd.nextInt(200) + 55;
                         g = rnd.nextInt(200) + 55;
                         b = rnd.nextInt(200) + 55;
                     }
                 } else {
-                    Random rnd = new Random(playerId.getMostSignificantBits());
+                    Random rnd = new Random(profileId.getMostSignificantBits());
                     r = rnd.nextInt(200) + 55;
                     g = rnd.nextInt(200) + 55;
                     b = rnd.nextInt(200) + 55;
@@ -157,7 +157,7 @@ public class SquaremapHook {
                     xyz.jpenilla.squaremap.api.marker.Polygon marker = Marker.polygon(points);
                     marker.markerOptions(options);
 
-                    provider.addMarker(Key.of(playerId.toString() + "_" + i), marker);
+                    provider.addMarker(Key.of(profileId.toString() + "_" + i), marker);
                     i++;
                     worldMarkerCount[0]++;
                 }
@@ -248,19 +248,6 @@ public class SquaremapHook {
             }
         }
         return polygons;
-    }
-
-    private Set<UUID> getAllPlayerIds() {
-        Set<UUID> playerIds = new HashSet<>();
-        for (var offlinePlayer : Bukkit.getOfflinePlayers()) {
-            if (offlinePlayer.hasPlayedBefore()) {
-                UUID playerId = offlinePlayer.getUniqueId();
-                if (claimManager.getProfile(playerId) != null) {
-                    playerIds.add(playerId);
-                }
-            }
-        }
-        return playerIds;
     }
 
     public boolean isActive() {

@@ -15,22 +15,39 @@ import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
+import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerShearEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 
 public class EntityProtectionListener implements Listener {
 
+    private final LandClaimPlugin plugin;
     private final ClaimManager claimManager;
     private final ConfigManager configManager;
 
     public EntityProtectionListener(LandClaimPlugin plugin, ClaimManager claimManager,
             ConfigManager configManager) {
+        this.plugin = plugin;
         this.claimManager = claimManager;
         this.configManager = configManager;
+    }
+
+    private boolean isPvpActive(ClaimProfile profile) {
+        if (configManager.getPluginConfig().pvp.forceEnabled) {
+            return true;
+        }
+        if (!profile.isPvpEnabled()) {
+            return false;
+        }
+        return profile.getPvpTimerEnd() == 0L || System.currentTimeMillis() <= profile.getPvpTimerEnd();
     }
 
     private boolean checkPermission(Player player, ChunkPosition pos, org.bukkit.event.Cancellable event,
@@ -82,7 +99,8 @@ public class EntityProtectionListener implements Listener {
         ChunkPosition pos = new ChunkPosition(target.getLocation());
 
         if (target instanceof Animals || target instanceof Tameable || target instanceof Fish
-                || target instanceof WaterMob) {
+                || target instanceof WaterMob || target instanceof AbstractVillager
+                || target instanceof Allay || target instanceof Golem) {
             checkPermission(damager, pos, event, "DAMAGE_ANIMALS");
         } else if (target instanceof Enemy || target instanceof Monster || target instanceof Slime || target instanceof Ghast || target instanceof Phantom) {
             checkPermission(damager, pos, event, "DAMAGE_MONSTERS");
@@ -120,14 +138,68 @@ public class EntityProtectionListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerShearEntity(PlayerShearEntityEvent event) {
+        Player player = event.getPlayer();
+        ChunkPosition pos = new ChunkPosition(event.getEntity().getLocation());
+        checkPermission(player, pos, event, "SHEAR_ENTITIES");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerBucketEntity(PlayerBucketEntityEvent event) {
+        Player player = event.getPlayer();
+        ChunkPosition pos = new ChunkPosition(event.getEntity().getLocation());
+        checkPermission(player, pos, event, "USE_BUCKETS");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onAreaEffectCloudApply(AreaEffectCloudApplyEvent event) {
+        AreaEffectCloud cloud = event.getEntity();
+        Player thrower = cloud.getSource() instanceof Player p ? p : null;
+        if (thrower != null && thrower.hasPermission("landclaim.admin")) {
+            return;
+        }
+
+        event.getAffectedEntities().removeIf(entity -> {
+            ClaimProfile profile = claimManager.getProfileAt(new ChunkPosition(entity.getLocation()));
+            if (profile == null) {
+                return false;
+            }
+            if (entity instanceof Player victim) {
+                if (thrower != null && victim.equals(thrower)) {
+                    return false;
+                }
+                if (thrower != null && configManager.getPluginConfig().pvp.combatTagBypass
+                        && (plugin.getCombatManager().isInCombat(victim) || plugin.getCombatManager().isInCombat(thrower))) {
+                    return false;
+                }
+                return !isPvpActive(profile);
+            }
+            if (entity instanceof Animals || entity instanceof Tameable || entity instanceof Fish
+                    || entity instanceof WaterMob || entity instanceof AbstractVillager
+                    || entity instanceof Allay || entity instanceof Golem) {
+                return thrower == null || !PermissionResolver.hasPermission(profile, thrower.getUniqueId(), "DAMAGE_ANIMALS");
+            }
+            return false;
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
         Entity target = event.getRightClicked();
         Player player = event.getPlayer();
+        if (player.hasPermission("landclaim.admin")) {
+            return;
+        }
+
         ChunkPosition pos = new ChunkPosition(target.getLocation());
+        EquipmentSlot hand = event.getHand();
+        ItemStack handItem = hand == EquipmentSlot.OFF_HAND
+                ? player.getInventory().getItemInOffHand()
+                : player.getInventory().getItemInMainHand();
 
         if (target instanceof Villager || target instanceof WanderingTrader) {
             checkPermission(player, pos, event, "TRADE_VILLAGERS");
-        } else if (target instanceof Sheep && player.getInventory().getItemInMainHand().getType() == Material.SHEARS) {
+        } else if (handItem.getType() == Material.SHEARS && (target instanceof Sheep || target instanceof MushroomCow || target instanceof Snowman)) {
             checkPermission(player, pos, event, "SHEAR_ENTITIES");
         } else if (target instanceof Hanging) {
             checkPermission(player, pos, event, "MODIFY_ITEM_FRAMES");
@@ -137,42 +209,25 @@ public class EntityProtectionListener implements Listener {
                 return;
             }
 
-            // 2. Determine what action they are likely taking
-            org.bukkit.inventory.ItemStack handItem = player.getInventory().getItemInMainHand();
-            
             if (handItem.getType() == Material.LEAD) {
                 // Let PlayerLeashEntityEvent handle this
                 return;
             }
 
-            if (handItem.getType() == Material.NAME_TAG) {
-                // If they have a name tag, let them name it if they have some generic interact perm or let's just let it pass to EntityDamage/Interact?
-                // Actually, standard is to block name tags if they can't interact.
-            }
-
             // Check for mounting (Horses, Pigs, Striders, etc.)
-            if ((animal instanceof Steerable || animal instanceof AbstractHorse) && (handItem.getType().isAir() || handItem.getType() == Material.SADDLE)) {
-                if (!PermissionResolver.hasPermission(claimManager.getProfileAt(pos), player.getUniqueId(), "MOUNT_ANIMALS")) {
-                    event.setCancelled(true);
-                    return;
-                } else {
-                    return; // Allow mounting! Let them mount and bypass BREED check.
-                }
+            if ((animal instanceof Steerable || animal instanceof AbstractHorse)
+                    && (handItem.getType().isAir() || handItem.getType() == Material.SADDLE)) {
+                checkPermission(player, pos, event, "MOUNT_ANIMALS");
+                return;
             }
 
-            // Fallback: If they are holding food, they might be breeding/feeding.
-            // We just do a strict check: if they don't have BREED or FEED, block it.
-            // Wait, we can just block it if they don't have BREED and they are holding something?
-            // Actually, to be safe, if it's an animal interact, we require either BREED_ANIMALS or FEED_ANIMALS unless it's a specific allowed action like leashing or mounting.
-            if (!PermissionResolver.hasPermission(claimManager.getProfileAt(pos), player.getUniqueId(), "BREED_ANIMALS") &&
-                !PermissionResolver.hasPermission(claimManager.getProfileAt(pos), player.getUniqueId(), "FEED_ANIMALS")) {
-                
-                // If they don't have breed/feed, and they aren't mounting, cancel it to prevent them from doing other things
-                // But wait, if they ALREADY mounted (returned above), they are fine.
-                // If we get here, they are doing something else (or we didn't return).
-                // Let's just check if they are holding something that could be used on the animal.
-                if (!handItem.getType().isAir()) {
+            ClaimProfile profile = claimManager.getProfileAt(pos);
+            if (profile != null) {
+                boolean canBreedOrFeed = PermissionResolver.hasPermission(profile, player.getUniqueId(), "BREED_ANIMALS")
+                        || PermissionResolver.hasPermission(profile, player.getUniqueId(), "FEED_ANIMALS");
+                if (!canBreedOrFeed && !handItem.getType().isAir()) {
                     event.setCancelled(true);
+                    player.sendMessage(configManager.getMessage("access-denied"));
                 }
             }
         }

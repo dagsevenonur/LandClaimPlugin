@@ -17,6 +17,13 @@ import java.util.Map;
 public class WarpControlPanelGUI {
 
         public static void open(Player player, ClaimProfile profile, LandClaimPlugin plugin, Warp warp) {
+                boolean canManageWarps = profile.canManage(player)
+                                || org.ayosynk.landClaimPlugin.managers.PermissionResolver
+                                                .hasPermission(profile, player.getUniqueId(), "WARP_MANAGE");
+                if (!canManageWarps) {
+                        player.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                        return;
+                }
                 FoliaScheduler.runAsync(plugin, () -> {
                         WarpControlPanelConfig config = plugin.getConfigManager().getWarpControlPanelConfig();
 
@@ -42,14 +49,21 @@ public class WarpControlPanelGUI {
                                         GuiHelper.buildSlot(config.changeLocation.material, config.changeLocation.name,
                                                         config.changeLocation.lore, (p, e) -> {
                                                                 p.closeInventory();
-                                                                warp.setLocation(p.getLocation());
-                                                                plugin.getWarpManager().setWarp(profile.getProfileId(),
-                                                                                warp.getName(), warp.getLocation(),
-                                                                                warp.getIcon());
-
-                                                                p.sendMessage(plugin.getConfigManager().getMessage(
-                                                                                "warp-location-updated",
-                                                                                "<name>", warp.getName()));
+                                                                ClaimProfile atLoc = plugin.getClaimManager().getProfileAt(
+                                                                                new org.ayosynk.landClaimPlugin.models.ChunkPosition(p.getLocation()));
+                                                                if (atLoc == null || !atLoc.getProfileId().equals(profile.getProfileId())) {
+                                                                        p.sendMessage(plugin.getConfigManager().getMessage("not-in-own-claim"));
+                                                                        WarpControlPanelGUI.open(p, profile, plugin, warp);
+                                                                        return;
+                                                                }
+                                                                if (plugin.getWarpManager().setWarp(profile.getProfileId(),
+                                                                                warp.getName(), p.getLocation(),
+                                                                                warp.getIcon(), warp.isPublic())) {
+                                                                        warp.setLocation(p.getLocation());
+                                                                        p.sendMessage(plugin.getConfigManager().getMessage(
+                                                                                        "warp-location-updated",
+                                                                                        "<name>", warp.getName()));
+                                                                }
                                                                 WarpControlPanelGUI.open(p, profile, plugin, warp);
                                                         }));
                         ingredients.put('I', GuiHelper.buildSlot(config.changeIcon.material, config.changeIcon.name,

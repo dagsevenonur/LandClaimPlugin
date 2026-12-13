@@ -309,8 +309,8 @@ public class ConfigManager {
             it.load(true);
         });
 
-        blockedCommands = pluginConfig.blockCmd.stream().map(String::toLowerCase).toList();
-        blockedWorlds = pluginConfig.blockWorld.stream().map(String::toLowerCase).toList();
+        blockedCommands = pluginConfig.blockCmd.stream().map(s -> s.toLowerCase(java.util.Locale.ROOT)).toList();
+        blockedWorlds = pluginConfig.blockWorld.stream().map(s -> s.toLowerCase(java.util.Locale.ROOT)).toList();
         loadBannedWords();
         loadDefaultVisitorFlags();
     }
@@ -358,8 +358,8 @@ public class ConfigManager {
         claimStoneConfig.load();
         farmerConfig.load();
 
-        blockedCommands = pluginConfig.blockCmd.stream().map(String::toLowerCase).toList();
-        blockedWorlds = pluginConfig.blockWorld.stream().map(String::toLowerCase).toList();
+        blockedCommands = pluginConfig.blockCmd.stream().map(s -> s.toLowerCase(java.util.Locale.ROOT)).toList();
+        blockedWorlds = pluginConfig.blockWorld.stream().map(s -> s.toLowerCase(java.util.Locale.ROOT)).toList();
         loadBannedWords();
         loadDefaultVisitorFlags();
     }
@@ -487,7 +487,7 @@ public class ConfigManager {
     }
 
     public boolean isWorldBlocked(String worldName) {
-        return blockedWorlds.contains(worldName.toLowerCase());
+        return worldName != null && blockedWorlds.contains(worldName.toLowerCase(java.util.Locale.ROOT));
     }
 
     public List<String> getBlockedCommands() {
@@ -544,7 +544,7 @@ public class ConfigManager {
 
     public boolean hasDefaultVisitorFlag(String flag) {
         if (flag == null) return false;
-        return defaultVisitorFlags.contains(flag.toUpperCase());
+        return defaultVisitorFlags.contains(flag.toUpperCase(java.util.Locale.ROOT));
     }
 
     public java.util.Set<String> getDefaultVisitorFlags() {
@@ -556,7 +556,7 @@ public class ConfigManager {
         if (pluginConfig.visitorSettings != null && pluginConfig.visitorSettings.defaultFlags != null) {
             for (String flag : pluginConfig.visitorSettings.defaultFlags) {
                 if (flag != null && !flag.isBlank()) {
-                    defaultVisitorFlags.add(flag.trim().toUpperCase());
+                    defaultVisitorFlags.add(flag.trim().toUpperCase(java.util.Locale.ROOT));
                 }
             }
         }
@@ -672,7 +672,7 @@ public class ConfigManager {
                     if (line.isEmpty() || line.startsWith("#")) {
                         continue;
                     }
-                    bannedClaimNames.add(line.toLowerCase());
+                    bannedClaimNames.add(line.toLowerCase(java.util.Locale.ROOT));
                 }
                 plugin.getLogger().info("Loaded " + bannedClaimNames.size() + " banned claim name words from " + fileName);
             } catch (java.io.IOException e) {
@@ -683,7 +683,7 @@ public class ConfigManager {
 
     public boolean isBannedClaimName(String name) {
         if (name == null) return false;
-        String lower = name.toLowerCase();
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
         for (String banned : bannedClaimNames) {
             if (lower.contains(banned)) {
                 return true;

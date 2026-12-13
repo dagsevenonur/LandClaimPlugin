@@ -4,14 +4,14 @@ import org.ayosynk.landClaimPlugin.models.ClaimProfile;
 import org.ayosynk.landClaimPlugin.models.Role;
 import org.ayosynk.landClaimPlugin.LandClaimPlugin;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Central permission resolver implementing the 4-tier priority chain:
- * Owner > Role (Member/CoOwner/Custom) > Trusted > Visitor
- *
- * No merging — the first matching tier decides.
+ * Central permission resolver implementing the priority chain:
+ * Banned (deny) > Owner (allow) > Role (Member/CoOwner/Custom) > Trusted > Ally > Visitor
  */
 public class PermissionResolver {
 
@@ -21,8 +21,10 @@ public class PermissionResolver {
     public static boolean hasPermission(ClaimProfile profile, UUID playerId, String flag) {
         if (profile == null)
             return true; // unclaimed land — allow
-        if (playerId == null)
+        if (playerId == null || flag == null)
             return false;
+
+        String upperFlag = flag.toUpperCase(Locale.ROOT);
 
         // 0. Banned players are denied every flag — they are not welcome in the claim
         //    at all. Checked first so an admin-bypass permission or role membership
@@ -38,7 +40,7 @@ public class PermissionResolver {
         String roleName = profile.getMemberRole(playerId);
         if (roleName != null) {
             Role role = profile.getRoleByName(roleName);
-            if (role != null && role.hasFlag(flag)) {
+            if (role != null && role.hasFlag(upperFlag)) {
                 return true;
             }
         }
@@ -46,46 +48,35 @@ public class PermissionResolver {
         // 3. Check if player is trusted (per-player override)
         if (profile.isTrusted(playerId)) {
             Set<String> trustedFlags = profile.getTrustedFlags(playerId);
-            if (trustedFlags != null && trustedFlags.contains(flag.toUpperCase())) {
+            if (trustedFlags != null && trustedFlags.contains(upperFlag)) {
                 return true;
             }
         }
 
-        // 4. Check if player belongs to an allied claim
+        // 4. Check if player owns or is a member of any allied claim (supports multi-profile)
         LandClaimPlugin plugin = LandClaimPlugin.getInstance();
-        if (plugin != null && plugin.getClaimManager() != null) {
-            // Does this player own any claim?
-            ClaimProfile playerProfile = plugin.getClaimManager().getProfile(playerId);
-            if (playerProfile != null) {
-                // Is player's claim an ally of the target profile?
-                if (profile.hasAlly(playerProfile.getProfileId())) {
-                    Set<String> allyFlags = profile.getAllyFlags(playerProfile.getProfileId());
-                    if (allyFlags != null && allyFlags.contains(flag.toUpperCase())) {
-                        return true;
-                    }
+        if (plugin != null && plugin.getClaimManager() != null && !profile.getAllyFlags().isEmpty()) {
+            for (Map.Entry<UUID, Set<String>> entry : profile.getAllyFlags().entrySet()) {
+                Set<String> allyFlags = entry.getValue();
+                if (allyFlags == null || !allyFlags.contains(upperFlag)) {
+                    continue;
                 }
-            } else {
-                // If the player doesn't own a claim, maybe they are a member of an allied
-                // claim?
-                // Iterating through all allies of the target profile to see if the player is a
-                // member.
-                for (UUID allyOwnerId : profile.getAllyFlags().keySet()) {
-                    ClaimProfile allyProfile = plugin.getClaimManager().getProfile(allyOwnerId);
-                    if (allyProfile != null
-                            && (allyProfile.isOwner(playerId) || allyProfile.getMemberRole(playerId) != null)) {
-                        Set<String> allyFlags = profile.getAllyFlags(allyOwnerId);
-                        if (allyFlags != null && allyFlags.contains(flag.toUpperCase())) {
-                            return true;
-                        }
-                    }
+                UUID allyProfileId = entry.getKey();
+                ClaimProfile allyProfile = plugin.getClaimManager().getProfile(allyProfileId);
+                if (allyProfile == null) {
+                    allyProfile = plugin.getClaimManager().getProfileById(allyProfileId);
+                }
+                if (allyProfile != null
+                        && (allyProfile.isOwner(playerId) || allyProfile.getMemberRole(playerId) != null)) {
+                    return true;
                 }
             }
         }
 
         if (plugin != null && plugin.getConfigManager() != null && plugin.getConfigManager().isVisitorSettingsLocked()) {
-            return plugin.getConfigManager().hasDefaultVisitorFlag(flag);
+            return plugin.getConfigManager().hasDefaultVisitorFlag(upperFlag);
         }
-        return profile.hasVisitorFlag(flag);
+        return profile.hasVisitorFlag(upperFlag);
     }
 
     /**

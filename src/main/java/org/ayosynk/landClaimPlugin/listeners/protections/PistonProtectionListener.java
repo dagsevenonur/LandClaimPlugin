@@ -25,6 +25,17 @@ public class PistonProtectionListener implements Listener {
         ChunkPosition pistonChunk = new ChunkPosition(event.getBlock());
         UUID pistonOwner = claimManager.isChunkClaimed(pistonChunk) ? claimManager.getChunkOwner(pistonChunk) : null;
 
+        // Also check the piston head target block itself (covers empty piston extending across a border)
+        Block headTarget = event.getBlock().getRelative(event.getDirection());
+        ChunkPosition headChunk = new ChunkPosition(headTarget);
+        if (claimManager.isChunkClaimed(headChunk)) {
+            UUID headOwner = claimManager.getChunkOwner(headChunk);
+            if (pistonOwner == null || !pistonOwner.equals(headOwner)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+
         for (Block block : event.getBlocks()) {
             Block pushedTo = block.getRelative(event.getDirection());
             ChunkPosition targetChunk = new ChunkPosition(pushedTo);

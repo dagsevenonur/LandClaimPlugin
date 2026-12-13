@@ -26,14 +26,25 @@ public class RoleSelectionGUI {
 
         public static void open(Player player, ClaimProfile profile, LandClaimPlugin plugin, UUID targetPlayerId,
                         String targetPlayerName) {
+                if (!PlayerControlPanelGUI.canManageTarget(player, profile, targetPlayerId)) {
+                        player.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                        return;
+                }
                 FoliaScheduler.runAsync(plugin, () -> {
                         RoleSelectionConfig config = plugin.getConfigManager().getRoleSelectionConfig();
+                        int actorPriority = PlayerControlPanelGUI.getEffectivePriority(player, profile);
+                        boolean isOwnerOrAdmin = profile.canManage(player);
 
                         List<GuiItem> contentItems = new ArrayList<>();
 
                         // Build items for each available role to assign
                         for (Role role : profile.getRoles().values()) {
+                                // Non-owners/admins can only assign roles strictly lower in rank (higher priority number)
+                                if (!isOwnerOrAdmin && role.getPriority() <= actorPriority) {
+                                        continue;
+                                }
                                 final String roleName = role.getName();
+                                final int rolePriority = role.getPriority();
                                 final boolean isDefault = roleName.equalsIgnoreCase("Member")
                                                 || roleName.equalsIgnoreCase("CoOwner");
 
@@ -64,6 +75,12 @@ public class RoleSelectionGUI {
                                         @Override
                                         public ClickAction clickAction() {
                                                 return (p, e) -> {
+                                                        if (!PlayerControlPanelGUI.canManageTarget(p, profile, targetPlayerId)
+                                                                        || (!profile.canManage(p)
+                                                                                        && rolePriority <= PlayerControlPanelGUI.getEffectivePriority(p, profile))) {
+                                                                p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                                                                return;
+                                                        }
                                                         profile.setMemberRole(targetPlayerId, roleName);
 
                                                         plugin.getCacheManager().getProfileCache()

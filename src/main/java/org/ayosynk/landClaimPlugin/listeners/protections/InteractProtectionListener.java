@@ -10,12 +10,15 @@ import org.ayosynk.landClaimPlugin.managers.WildernessProtection;
 import org.ayosynk.landClaimPlugin.models.BlockPermission;
 import org.ayosynk.landClaimPlugin.models.ChunkPosition;
 import org.ayosynk.landClaimPlugin.models.ClaimProfile;
+import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerTakeLecternBookEvent;
 
 public class InteractProtectionListener implements Listener {
 
@@ -60,15 +63,8 @@ public class InteractProtectionListener implements Listener {
 
         // 1. Handle physical interaction (trampling crops)
         if (event.getAction() == org.bukkit.event.block.Action.PHYSICAL) {
-            if (block != null && block.getType() == org.bukkit.Material.FARMLAND) {
+            if (block != null && block.getType() == Material.FARMLAND) {
                 checkPermission(event.getPlayer(), block, event, "TRAMPLE_CROPS");
-                return;
-            }
-        }
-
-        if (event.getAction().isRightClick()) {
-            if(block != null && block.getType() == org.bukkit.Material.CAKE) {
-                checkPermission(event.getPlayer(), block, event, "BLOCK_BREAK");
                 return;
             }
         }
@@ -76,10 +72,31 @@ public class InteractProtectionListener implements Listener {
         if (block == null)
             return;
 
+        if (event.getAction().isRightClick()) {
+            Material type = block.getType();
+            if (type == Material.CAKE
+                    || Tag.CANDLE_CAKES.isTagged(type)
+                    || type == Material.SWEET_BERRY_BUSH
+                    || type == Material.CAVE_VINES
+                    || type == Material.CAVE_VINES_PLANT) {
+                checkPermission(event.getPlayer(), block, event, "BLOCK_BREAK");
+                return;
+            }
+            if (Tag.CANDLES.isTagged(type)) {
+                checkPermission(event.getPlayer(), block, event, "BLOCK_IGNITE");
+                return;
+            }
+        }
+
         // 2. Handle standard block interactions (doors, containers, workstations, etc.)
         BlockPermission requiredPermission = BlockPermissionResolver.resolve(block);
         if (requiredPermission != null) {
             checkPermission(event.getPlayer(), block, event, requiredPermission.getFlag());
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerTakeLecternBook(PlayerTakeLecternBookEvent event) {
+        checkPermission(event.getPlayer(), event.getLectern().getBlock(), event, "USE_LECTERNS");
     }
 }

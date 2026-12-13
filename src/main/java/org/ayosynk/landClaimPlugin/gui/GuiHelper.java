@@ -94,7 +94,7 @@ public final class GuiHelper {
     // --- Core builder logic ---
 
     private static ItemStack buildItemStackInternal(String materialName, String name, List<String> lore) {
-        Material mat = Material.matchMaterial(materialName.toUpperCase());
+        Material mat = Material.matchMaterial(materialName.toUpperCase(java.util.Locale.ROOT));
         if (mat == null)
             mat = Material.STONE;
 
@@ -134,7 +134,7 @@ public final class GuiHelper {
         if (!plugin.getConfigManager().useSeparatePremission()) {
             return true;
         }
-        if (player.hasPermission("landclaim.admin") || player.hasPermission("landclaim.menu.*") || player.hasPermission("landclaim.menu." + menuName.toLowerCase())) {
+        if (player.hasPermission("landclaim.admin") || player.hasPermission("landclaim.menu.*") || player.hasPermission("landclaim.menu." + menuName.toLowerCase(java.util.Locale.ROOT))) {
             return true;
         }
         player.sendMessage(plugin.getConfigManager().getMessage("access-denied"));

@@ -31,10 +31,17 @@ public interface WarpDao {
     void saveWarp(UUID ownerId, Warp warp);
 
     /**
-     * Delete a warp by name. Writes synchronously to the database.
+     * Delete a warp by name.
      *
-     * @param ownerId the profile owner's UUID
+     * @param ownerId the profile UUID
      * @param name    the warp name (case-insensitive)
      */
     void deleteWarp(UUID ownerId, String name);
+
+    /**
+     * Delete all warps belonging to a claim profile (e.g. when the profile is deleted).
+     *
+     * @param ownerId the profile UUID
+     */
+    void deleteAllWarps(UUID ownerId);
 }

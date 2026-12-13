@@ -40,7 +40,7 @@ public class TrustCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.trust", plugin)) return;
-                    ClaimProfile profile = claimManager.getProfile(player.getUniqueId());
+                    ClaimProfile profile = claimManager.getActiveProfile(player);
                     if (profile == null) {
                         player.sendMessage(configManager.getMessage("no-profile"));
                         return;
@@ -71,7 +71,7 @@ public class TrustCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.trust", plugin)) return;
                     String targetName = context.get("player");
 
-                    ClaimProfile profile = claimManager.getProfile(player.getUniqueId());
+                    ClaimProfile profile = claimManager.getActiveProfile(player);
                     if (profile == null) {
                         player.sendMessage(configManager.getMessage("no-profile"));
                         return;
@@ -107,25 +107,25 @@ public class TrustCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.trust", plugin)) return;
                     UUID playerId = player.getUniqueId();
 
-                    UUID ownerId = claimManager.getAndRemoveTrustInvite(playerId);
-                    if (ownerId == null) {
+                    UUID profileId = claimManager.getAndRemoveTrustInvite(playerId);
+                    if (profileId == null) {
                         player.sendMessage(configManager.getMessage("no-pending-trust-invite"));
                         return;
                     }
 
-                    ClaimProfile profile = claimManager.getProfile(ownerId);
+                    ClaimProfile profile = claimManager.getProfileById(profileId);
                     if (profile == null) {
                         player.sendMessage(configManager.getMessage("invite-expired"));
                         return;
                     }
 
                     profile.addTrustedPlayer(playerId);
-                    plugin.getCacheManager().getProfileCache().put(ownerId, profile);
+                    plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
                     claimManager.saveAndSync(profile);
 
                     player.sendMessage(configManager.getMessage("trust-invite-accepted"));
 
-                    Player owner = Bukkit.getPlayer(ownerId);
+                    Player owner = Bukkit.getPlayer(profile.getOwnerId());
                     if (owner != null) {
                         owner.sendMessage(configManager.getMessage("trust-added", "<player>", player.getName()));
                     }
@@ -138,15 +138,16 @@ public class TrustCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.trust", plugin)) return;
                     UUID playerId = player.getUniqueId();
 
-                    UUID ownerId = claimManager.getAndRemoveTrustInvite(playerId);
-                    if (ownerId == null) {
+                    UUID profileId = claimManager.getAndRemoveTrustInvite(playerId);
+                    if (profileId == null) {
                         player.sendMessage(configManager.getMessage("no-pending-trust-invite"));
                         return;
                     }
 
                     player.sendMessage(configManager.getMessage("trust-invite-denied"));
 
-                    Player owner = Bukkit.getPlayer(ownerId);
+                    ClaimProfile profile = claimManager.getProfileById(profileId);
+                    Player owner = profile != null ? Bukkit.getPlayer(profile.getOwnerId()) : Bukkit.getPlayer(profileId);
                     if (owner != null) {
                         owner.sendMessage(configManager.getMessage("trust-invite-was-denied",
                                 "<player>", player.getName()));
@@ -161,7 +162,7 @@ public class TrustCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.trust", plugin)) return;
                     String targetName = context.get("player");
 
-                    ClaimProfile profile = claimManager.getProfile(player.getUniqueId());
+                    ClaimProfile profile = claimManager.getActiveProfile(player);
                     if (profile == null) {
                         player.sendMessage(configManager.getMessage("no-profile"));
                         return;
@@ -189,7 +190,7 @@ public class TrustCommand implements LandClaimCommand {
 
                     profile.removeTrustedPlayer(targetId);
 
-                    plugin.getCacheManager().getProfileCache().put(player.getUniqueId(), profile);
+                    plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
                     claimManager.saveAndSync(profile);
 
                     player.sendMessage(configManager.getMessage("trust-removed", "<player>", targetName));

@@ -17,11 +17,33 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.HashSet;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class AllyPremissionsGUI {
+
+        private static final Set<String> RESTRICTED_ALLY_FLAGS = Set.of(
+                        "CLAIM_LAND", "ADMIN_MENU", "MANAGE_SETTINGS", "MANAGE_MEMBERS",
+                        "MANAGE_ROLES", "MANAGE_FARMER", "WARP_MANAGE");
+
+        private static final Map<String, String> LEGACY_KEY_MAP = Map.of(
+                        "use", "USE_DOORS",
+                        "interact", "TRADE_VILLAGERS",
+                        "chest-access", "USE_CONTAINERS",
+                        "ride", "RIDE_VEHICLES",
+                        "vehicle-place", "PLACE_VEHICLES",
+                        "vehicle-destroy", "DESTROY_VEHICLES",
+                        "drop-items", "DROP_ITEMS",
+                        "pickup-items", "PICKUP_ITEMS");
+
+        private static String normalizeFlagId(String rawKey) {
+                if (rawKey == null) return "";
+                String lower = rawKey.trim().toLowerCase(Locale.ROOT);
+                String mapped = LEGACY_KEY_MAP.get(lower);
+                return mapped != null ? mapped : rawKey.trim().toUpperCase(Locale.ROOT);
+        }
 
         public static void open(Player player, ClaimProfile profile, LandClaimPlugin plugin,
                         ClaimProfile targetAllyProfile) {
@@ -31,8 +53,8 @@ public class AllyPremissionsGUI {
                         List<GuiItem> contentItems = new ArrayList<>();
 
                         for (Map.Entry<String, AllyPremissionsConfig.ItemConfig> entry : config.flags.entrySet()) {
-                                String flagId = entry.getKey();
-                                if (flagId.equals("CLAIM_LAND")) continue;
+                                String flagId = normalizeFlagId(entry.getKey());
+                                if (flagId.isEmpty() || RESTRICTED_ALLY_FLAGS.contains(flagId)) continue;
                                 AllyPremissionsConfig.ItemConfig flagConfig = entry.getValue();
 
                                 contentItems.add(new GuiItem() {
@@ -73,9 +95,10 @@ public class AllyPremissionsGUI {
                                                         Set<String> allyFlags = profile
                                                                         .getAllyFlags(targetAllyProfile.getProfileId());
                                                         if (allyFlags == null) {
-                                                                allyFlags = new HashSet<>();
+                                                                allyFlags = ConcurrentHashMap.newKeySet();
                                                                 profile.setAllyFlags(targetAllyProfile.getProfileId(),
                                                                                 allyFlags);
+                                                                allyFlags = profile.getAllyFlags(targetAllyProfile.getProfileId());
                                                         }
 
                                                         if (allyFlags.contains(flagId)) {

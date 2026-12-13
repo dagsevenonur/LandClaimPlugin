@@ -33,14 +33,15 @@ public class AllyManagementGUI {
 
                         List<GuiItem> contentItems = new ArrayList<>();
 
-                        for (UUID allyOwnerId : profile.getAllyFlags().keySet()) {
-                                ClaimProfile allyProfile = plugin.getClaimManager().getProfile(allyOwnerId);
+                        for (UUID allyProfileId : profile.getAllyFlags().keySet()) {
+                                ClaimProfile allyProfile = plugin.getClaimManager().getProfileById(allyProfileId);
                                 if (allyProfile == null)
                                         continue;
 
                                 String allyName = allyProfile.getColoredName();
                                 String ownerName = allyProfile.getColoredOwnerName();
                                 final String finalOwnerName = ownerName;
+                                final UUID skullOwnerId = allyProfile.getOwnerId();
 
                                 contentItems.add(new GuiItem() {
                                         @Override
@@ -48,7 +49,7 @@ public class AllyManagementGUI {
                                                 ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
                                                 SkullMeta meta = (SkullMeta) skull.getItemMeta();
                                                 if (meta != null) {
-                                                        meta.setOwningPlayer(Bukkit.getOfflinePlayer(allyOwnerId));
+                                                        meta.setOwningPlayer(Bukkit.getOfflinePlayer(skullOwnerId));
                                                         meta.displayName(GuiHelper.MM.deserialize("<gold>" + allyName));
 
                                                         List<Component> lore = new ArrayList<>();
@@ -109,7 +110,7 @@ public class AllyManagementGUI {
                                                                 return;
                                                         }
 
-                                                        plugin.getClaimManager().sendAllyInvite(p, targetProfile);
+                                                        plugin.getClaimManager().sendAllyInvite(p, profile, targetProfile);
                                                         AllyManagementGUI.open(p, profile, plugin);
                                                 }, () -> AllyManagementGUI.open(p, profile, plugin));
                                         }));

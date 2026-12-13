@@ -78,8 +78,7 @@ public class RenameClaimGUI {
                                                                 }
 
                                                                 profile.setName(input);
-                                                                plugin.getDatabaseManager().getProfileDao()
-                                                                                .saveProfile(profile);
+                                                                plugin.getClaimManager().saveAndSync(profile);
                                                                 p.sendMessage(plugin.getConfigManager().getMessage(
                                                                                 "claim-renamed", "<name>", input));
                                                                 RenameClaimGUI.open(p, profile, plugin);
@@ -93,7 +92,7 @@ public class RenameClaimGUI {
                                                         config.resetToDefault.lore, (p, e) -> {
                                                                 p.closeInventory();
                                                                 String defaultName = Bukkit.getOfflinePlayer(
-                                                                                profile.getProfileId()).getName();
+                                                                                profile.getOwnerId()).getName();
                                                                 if (defaultName == null)
                                                                         defaultName = "Unnamed Claim";
                                                                 else
@@ -103,9 +102,7 @@ public class RenameClaimGUI {
                                                                                 "<red>Reset claim name?",
                                                                                 () -> {
                                                                                         profile.setName(finalName);
-                                                                                        plugin.getDatabaseManager()
-                                                                                                        .getProfileDao()
-                                                                                                        .saveProfile(profile);
+                                                                                        plugin.getClaimManager().saveAndSync(profile);
                                                                                         p.sendMessage(plugin
                                                                                                         .getConfigManager()
                                                                                                         .getMessage("claim-renamed",
@@ -118,33 +115,48 @@ public class RenameClaimGUI {
                                                                                                 plugin));
                                                         }));
 
-                        // Set Owner Alias
-                        ingredients.put('A',
-                                        GuiHelper.buildSlot(config.ownerAlias.material, config.ownerAlias.name,
-                                                        config.ownerAlias.lore, (p, e) -> {
-                                                                p.closeInventory();
-                                                                String currentAlias = profile.getOwnerAlias() != null ? profile.getOwnerAlias() : "reset";
-                                                                AnvilInputGUI.open(plugin, p, "Set Owner Alias", currentAlias, input -> {
-                                                                        FoliaScheduler.runTask(plugin, () -> {
-                                                                                if (input == null || input.isEmpty() || input.equals(currentAlias)) {
-                                                                                        p.sendMessage(plugin.getConfigManager().getMessage("rename-cancelled"));
+                        // Set Owner Alias (Admin-only to prevent impersonation and MiniMessage injection)
+                        if (player.hasPermission("landclaim.admin")) {
+                                ingredients.put('A',
+                                                GuiHelper.buildSlot(config.ownerAlias.material, config.ownerAlias.name,
+                                                                config.ownerAlias.lore, (p, e) -> {
+                                                                        if (!p.hasPermission("landclaim.admin")) {
+                                                                                p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                                                                                return;
+                                                                        }
+                                                                        p.closeInventory();
+                                                                        String currentAlias = profile.getOwnerAlias() != null ? profile.getOwnerAlias() : "reset";
+                                                                        AnvilInputGUI.open(plugin, p, "Set Owner Alias", currentAlias, input -> {
+                                                                                FoliaScheduler.runTask(plugin, () -> {
+                                                                                        if (input == null || input.isBlank() || input.equals(currentAlias)) {
+                                                                                                p.sendMessage(plugin.getConfigManager().getMessage("rename-cancelled"));
+                                                                                                RenameClaimGUI.open(p, profile, plugin);
+                                                                                                return;
+                                                                                        }
+                                                                                        if (input.length() > 64) {
+                                                                                                p.sendMessage(GuiHelper.MM.deserialize("<red>Owner alias cannot exceed 64 characters."));
+                                                                                                RenameClaimGUI.open(p, profile, plugin);
+                                                                                                return;
+                                                                                        }
+
+                                                                                        if (input.equalsIgnoreCase("reset") || input.equalsIgnoreCase("none")) {
+                                                                                                profile.setOwnerAlias(null);
+                                                                                                p.sendMessage(GuiHelper.MM.deserialize("<green>Owner alias has been reset."));
+                                                                                        } else {
+                                                                                                String sanitized = GuiHelper.MM.escapeTags(input.trim());
+                                                                                                profile.setOwnerAlias(sanitized);
+                                                                                                p.sendMessage(GuiHelper.MM.deserialize("<green>Owner alias set to: <white>" + sanitized));
+                                                                                        }
+
+                                                                                        plugin.getClaimManager().saveAndSync(profile);
                                                                                         RenameClaimGUI.open(p, profile, plugin);
-                                                                                        return;
-                                                                                }
-
-                                                                                if (input.equalsIgnoreCase("reset") || input.equalsIgnoreCase("none")) {
-                                                                                        profile.setOwnerAlias(null);
-                                                                                        p.sendMessage(GuiHelper.MM.deserialize("<green>Owner alias has been reset."));
-                                                                                } else {
-                                                                                        profile.setOwnerAlias(input);
-                                                                                        p.sendMessage(GuiHelper.MM.deserialize("<green>Owner alias set to: <white>" + input));
-                                                                                }
-
-                                                                                plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
-                                                                                RenameClaimGUI.open(p, profile, plugin);
+                                                                                });
                                                                         });
-                                                                });
-                                                        }));
+                                                                }));
+                        } else {
+                                ingredients.put('A', GuiHelper.buildSlot(config.background.material, config.background.name,
+                                                config.background.lore));
+                        }
 
                         // Back
                         ingredients.put('<',

@@ -105,7 +105,8 @@ public class SQLWarpDao implements WarpDao {
                     Location loc = new Location(Bukkit.getWorld(worldName), x, y, z, yaw, pitch);
                     Warp warp = new Warp(name, loc, icon, isPublic);
 
-                    allWarps.computeIfAbsent(ownerId, k -> new HashMap<>()).put(name.toLowerCase(), warp);
+                    allWarps.computeIfAbsent(ownerId, k -> new java.util.concurrent.ConcurrentHashMap<>())
+                            .put(name.toLowerCase(java.util.Locale.ROOT), warp);
                 }
             } catch (SQLException e) {
                 plugin.getLogger().severe("Failed to load warps from database: " + e.getMessage());
@@ -165,6 +166,24 @@ public class SQLWarpDao implements WarpDao {
 
             } catch (SQLException e) {
                 plugin.getLogger().severe("Failed to delete warp from database: " + e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    public void deleteAllWarps(UUID ownerId) {
+        dbManager.runAsync(() -> {
+            String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
+            String sql = "DELETE FROM " + tablePrefix + "warps WHERE owner_id = ?";
+
+            try (Connection conn = dbManager.getConnection();
+                    PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+                stmt.setString(1, ownerId.toString());
+                stmt.executeUpdate();
+
+            } catch (SQLException e) {
+                plugin.getLogger().severe("Failed to delete warps for profile " + ownerId + ": " + e.getMessage());
             }
         });
     }

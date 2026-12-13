@@ -48,6 +48,11 @@ public class RoleSetupGUI {
                         ingredients.put('N', GuiHelper.buildSlot(config.setName.material,
                                         config.setName.name.replace("<name>", workingRole.getName()),
                                         config.setName.lore, (p, e) -> {
+                                                if (!isNew && (workingRole.getName().equalsIgnoreCase("Member")
+                                                                || workingRole.getName().equalsIgnoreCase("CoOwner"))) {
+                                                        p.sendMessage(GuiHelper.MM.deserialize("<red>Default roles cannot be renamed."));
+                                                        return;
+                                                }
                                                 p.closeInventory();
                                                 AnvilInputGUI.open(plugin, p, "Role Name", workingRole.getName(), input -> {
                                                         FoliaScheduler.runTask(plugin, () -> {
@@ -55,11 +60,20 @@ public class RoleSetupGUI {
                                                                         p.sendMessage(GuiHelper.MM.deserialize("<red>Operation cancelled."));
                                                                 } else {
                                                                         String cleanName = input.replaceAll("[^a-zA-Z0-9_-]", "");
-                                                                        if (!cleanName.isEmpty()) {
-                                                                                workingRole.setName(cleanName);
-                                                                                p.sendMessage(GuiHelper.MM.deserialize("<green>Role name updated."));
-                                                                        } else {
+                                                                        if (cleanName.isEmpty() || cleanName.length() > 32) {
                                                                                 p.sendMessage(GuiHelper.MM.deserialize("<red>Invalid name."));
+                                                                        } else {
+                                                                                Role existing = profile.getRoleByName(cleanName);
+                                                                                if (existing != null && existing != workingRole) {
+                                                                                        p.sendMessage(GuiHelper.MM.deserialize("<red>A role with that name already exists."));
+                                                                                } else if (isNew) {
+                                                                                        workingRole.setName(cleanName);
+                                                                                        p.sendMessage(GuiHelper.MM.deserialize("<green>Role name updated."));
+                                                                                } else {
+                                                                                        profile.renameRole(workingRole, cleanName);
+                                                                                        plugin.getClaimManager().saveAndSync(profile);
+                                                                                        p.sendMessage(GuiHelper.MM.deserialize("<green>Role name updated."));
+                                                                                }
                                                                         }
                                                                 }
                                                                 RoleSetupGUI.open(p, profile, plugin, workingRole);

@@ -34,10 +34,11 @@ public class VisitorSettingsGUI {
                         List<GuiItem> contentItems = new ArrayList<>();
 
                         for (Map.Entry<String, VisitorSettingsConfig.ItemConfig> entry : config.flags.entrySet()) {
-                                String flagId = entry.getKey();
+                                String flagId = entry.getKey().toUpperCase(java.util.Locale.ROOT);
                                 if (flagId.equals("CLAIM_LAND") || flagId.equals("ADMIN_MENU")
                                         || flagId.equals("MANAGE_SETTINGS") || flagId.equals("MANAGE_MEMBERS")
-                                        || flagId.equals("MANAGE_ROLES")) continue;
+                                        || flagId.equals("MANAGE_ROLES") || flagId.equals("MANAGE_FARMER")
+                                        || flagId.equals("WARP_MANAGE")) continue;
                                 VisitorSettingsConfig.ItemConfig flagConfig = entry.getValue();
 
                                 contentItems.add(new GuiItem() {
@@ -79,15 +80,7 @@ public class VisitorSettingsGUI {
                                                                 profile.addVisitorFlag(flagId);
                                                         }
 
-                                                        // Save asynchronously and invalidate cache
-                                                        plugin.getDatabaseManager().getProfileDao().saveProfile(profile)
-                                                                        .thenRun(() -> {
-                                                                                if (plugin.getRedisManager() != null) {
-                                                                                        plugin.getRedisManager()
-                                                                                                        .publishUpdate("INVALIDATE_PROFILE",
-                                                                                                                        profile.getProfileId());
-                                                                                }
-                                                                        });
+                                                        plugin.getClaimManager().saveAndSync(profile);
 
                                                         // Refresh the current GUI page to show updated status
                                                         if (e.getView().getTopInventory()

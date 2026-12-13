@@ -18,6 +18,48 @@ import java.util.UUID;
 
 public class PlayerControlPanelGUI {
 
+    /**
+     * Returns the actor's effective role priority (lower number = higher rank).
+     * Claim owners and server admins return {@link Integer#MIN_VALUE}.
+     */
+    static int getEffectivePriority(Player actor, ClaimProfile profile) {
+        if (profile.canManage(actor)) {
+            return Integer.MIN_VALUE;
+        }
+        String roleName = profile.getMemberRole(actor.getUniqueId());
+        if (roleName != null) {
+            org.ayosynk.landClaimPlugin.models.Role role = profile.getRoleByName(roleName);
+            if (role != null) {
+                return role.getPriority();
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    /**
+     * Checks whether {@code actor} is allowed to manage (change role / kick / ban) {@code targetId}
+     * according to ownership, {@code MANAGE_MEMBERS} permission, and role priority hierarchy.
+     */
+    static boolean canManageTarget(Player actor, ClaimProfile profile, UUID targetId) {
+        if (profile.isOwner(targetId)) {
+            return false; // Owner cannot be kicked, banned, or role-changed
+        }
+        if (profile.canManage(actor)) {
+            return true;
+        }
+        if (actor.getUniqueId().equals(targetId)) {
+            return false; // Non-owners cannot modify/promote themselves
+        }
+        if (!org.ayosynk.landClaimPlugin.managers.PermissionResolver.hasPermission(profile, actor.getUniqueId(), "MANAGE_MEMBERS")) {
+            return false;
+        }
+        int actorPriority = getEffectivePriority(actor, profile);
+        String targetRoleName = profile.getMemberRole(targetId);
+        org.ayosynk.landClaimPlugin.models.Role targetRole = targetRoleName != null ? profile.getRoleByName(targetRoleName) : null;
+        int targetPriority = targetRole != null ? targetRole.getPriority() : Integer.MAX_VALUE;
+        return actorPriority < targetPriority;
+    }
+
     public static void open(Player player, ClaimProfile profile, LandClaimPlugin plugin, UUID targetPlayerId,
             String targetPlayerName) {
         FoliaScheduler.runAsync(plugin, () -> {
@@ -33,6 +75,10 @@ public class PlayerControlPanelGUI {
             Map<Character, SlotDefinition> ingredients = new HashMap<>();
             ingredients.put('F', buildPlayerSlot(config.frame, targetPlayerName));
             ingredients.put('C', buildPlayerSlotWithAction(config.changeRole, targetPlayerName, (p, e) -> {
+                if (!canManageTarget(p, profile, targetPlayerId)) {
+                    p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                    return;
+                }
                 p.closeInventory();
                 RoleSelectionGUI.open(p, profile, plugin, targetPlayerId, targetPlayerName);
             }));
@@ -45,18 +91,31 @@ public class PlayerControlPanelGUI {
                 FoliaScheduler.runTask(plugin, () -> {
                     ConfirmationGUI.open(p, "<red>Transfer to " + targetPlayerName + "?",
                             () -> {
-                                plugin.getClaimManager().transferOwnership(profile.getProfileId(), targetPlayerId);
-                                p.sendMessage(GuiHelper.MM
-                                        .deserialize("<green>Ownership transferred to " + targetPlayerName + "."));
+                                boolean transferred = plugin.getClaimManager().transferOwnership(profile.getProfileId(), targetPlayerId);
+                                if (transferred) {
+                                    p.sendMessage(GuiHelper.MM
+                                            .deserialize("<green>Ownership transferred to " + targetPlayerName + "."));
+                                } else {
+                                    p.sendMessage(GuiHelper.MM
+                                            .deserialize("<red>Could not transfer ownership (target may already own a claim)."));
+                                }
                             },
                             () -> PlayerControlPanelGUI.open(p, profile, plugin, targetPlayerId, targetPlayerName));
                 });
             }));
             ingredients.put('K', buildPlayerSlotWithAction(config.kickPlayer, targetPlayerName, (p, e) -> {
+                if (!canManageTarget(p, profile, targetPlayerId)) {
+                    p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                    return;
+                }
                 // Kick Member
                 FoliaScheduler.runTask(plugin, () -> {
                     ConfirmationGUI.open(p, "<red>Kick " + targetPlayerName + " from claim?",
                             () -> {
+                                if (!canManageTarget(p, profile, targetPlayerId)) {
+                                    p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                                    return;
+                                }
                                 profile.removeMember(targetPlayerId);
                                 plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
                                 plugin.getClaimManager().saveAndSync(profile);
@@ -68,6 +127,10 @@ public class PlayerControlPanelGUI {
                 });
             }));
             ingredients.put('X', buildPlayerSlotWithAction(config.banPlayer, targetPlayerName, (p, e) -> {
+                if (!canManageTarget(p, profile, targetPlayerId)) {
+                    p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                    return;
+                }
                 // Ban Player — confirmed in a ConfirmationGUI, then handed to BanCommand so
                 // the same Bedrock-form path is used and the player is ejected if online.
                 if (profile.isBanned(targetPlayerId)) {
@@ -77,6 +140,10 @@ public class PlayerControlPanelGUI {
                 FoliaScheduler.runTask(plugin, () -> {
                     ConfirmationGUI.open(p, "<dark_red>Ban " + targetPlayerName + " from your claim?",
                             () -> {
+                                if (!canManageTarget(p, profile, targetPlayerId)) {
+                                    p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                                    return;
+                                }
                                 org.ayosynk.landClaimPlugin.commands.BanCommand banCmd =
                                         new org.ayosynk.landClaimPlugin.commands.BanCommand(plugin,
                                                 plugin.getClaimManager(), plugin.getConfigManager());

@@ -67,13 +67,16 @@ public class DynmapHook {
         double fillOpacity = plugin.getConfigManager().getPluginConfig().dynmap.fillOpacity;
         double borderOpacity = plugin.getConfigManager().getPluginConfig().dynmap.borderOpacity;
 
-        for (UUID playerId : getAllPlayerIds()) {
-            org.ayosynk.landClaimPlugin.models.ClaimProfile profile = claimManager.getProfile(playerId);
+        for (org.ayosynk.landClaimPlugin.models.ClaimProfile profile : claimManager.getAllProfiles()) {
             if (profile == null)
                 continue;
 
-            String playerName = profile.getDisplayOwnerName();
             Set<ChunkPosition> claims = profile.getOwnedChunks();
+            if (claims.isEmpty())
+                continue;
+
+            UUID profileId = profile.getProfileId();
+            String playerName = profile.getDisplayOwnerName();
 
             int r, g, b;
             if (profile.getClaimColor() != null && profile.getClaimColor().length() >= 7) {
@@ -84,13 +87,13 @@ public class DynmapHook {
                     g = Integer.parseInt(hex.substring(2, 4), 16);
                     b = Integer.parseInt(hex.substring(4, 6), 16);
                 } catch (NumberFormatException ex) {
-                    Random rnd = new Random(playerId.getMostSignificantBits());
+                    Random rnd = new Random(profileId.getMostSignificantBits());
                     r = rnd.nextInt(200) + 55;
                     g = rnd.nextInt(200) + 55;
                     b = rnd.nextInt(200) + 55;
                 }
             } else {
-                Random rnd = new Random(playerId.getMostSignificantBits());
+                Random rnd = new Random(profileId.getMostSignificantBits());
                 r = rnd.nextInt(200) + 55;
                 g = rnd.nextInt(200) + 55;
                 b = rnd.nextInt(200) + 55;
@@ -111,7 +114,7 @@ public class DynmapHook {
                     if (polygon[0].length < 3)
                         continue;
 
-                    String markerId = "lc_" + playerId.toString() + "_" + i;
+                    String markerId = "lc_" + profileId.toString() + "_" + i;
                     String label = playerName + "'s Claim";
 
                     double[] xCorners = polygon[0];
@@ -212,19 +215,6 @@ public class DynmapHook {
             }
         }
         return polygons;
-    }
-
-    private Set<UUID> getAllPlayerIds() {
-        Set<UUID> playerIds = new HashSet<>();
-        for (var offlinePlayer : Bukkit.getOfflinePlayers()) {
-            if (offlinePlayer.hasPlayedBefore()) {
-                UUID playerId = offlinePlayer.getUniqueId();
-                if (claimManager.getProfile(playerId) != null) {
-                    playerIds.add(playerId);
-                }
-            }
-        }
-        return playerIds;
     }
 
     public boolean isActive() {

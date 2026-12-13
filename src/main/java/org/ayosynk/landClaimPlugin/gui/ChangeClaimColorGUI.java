@@ -85,7 +85,7 @@ public class ChangeClaimColorGUI {
                                                                 }
 
                                                                 applyColor(p, profile, plugin,
-                                                                                hex.toUpperCase());
+                                                                                hex.toUpperCase(java.util.Locale.ROOT));
                                                         });
                                                 });
                                         }));

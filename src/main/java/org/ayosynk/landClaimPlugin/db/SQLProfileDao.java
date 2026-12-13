@@ -638,7 +638,10 @@ public class SQLProfileDao implements ProfileDao {
                     Set<String> flags = new HashSet<>();
                     if (flagsStr != null && !flagsStr.isEmpty()) {
                         for (String flag : flagsStr.split(",")) {
-                            flags.add(flag.trim().toUpperCase());
+                            String trimmed = flag.trim();
+                            if (!trimmed.isEmpty()) {
+                                flags.add(trimmed.toUpperCase(java.util.Locale.ROOT));
+                            }
                         }
                     }
                     profile.setTrustedFlags(playerId, flags);
@@ -701,7 +704,10 @@ public class SQLProfileDao implements ProfileDao {
                     Set<String> flags = new HashSet<>();
                     if (flagsStr != null && !flagsStr.isEmpty()) {
                         for (String flag : flagsStr.split(",")) {
-                            flags.add(flag.trim().toUpperCase());
+                            String trimmed = flag.trim();
+                            if (!trimmed.isEmpty()) {
+                                flags.add(trimmed.toUpperCase(java.util.Locale.ROOT));
+                            }
                         }
                     }
                     profile.setAllyFlags(allyId, flags);

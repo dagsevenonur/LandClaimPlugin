@@ -82,6 +82,21 @@ public class MemberManagementGUI {
                                         config.bottomFill.lore));
                         ingredients.put('+', GuiHelper.buildSlot(config.inviteMember.material, config.inviteMember.name,
                                         config.inviteMember.lore, (p, e) -> {
+                                                boolean canManageMembers = profile.canManage(p)
+                                                                || org.ayosynk.landClaimPlugin.managers.PermissionResolver
+                                                                                .hasPermission(profile, p.getUniqueId(), "MANAGE_MEMBERS");
+                                                if (!canManageMembers) {
+                                                        p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                                                        return;
+                                                }
+                                                int maxMembers = plugin.getConfigManager().getPluginConfig().maxClaimMembers
+                                                                + profile.getBonusMemberSlots();
+                                                if (profile.getMemberRoles().size() >= maxMembers && !p.hasPermission("landclaim.admin")) {
+                                                        p.sendMessage(GuiHelper.MM.deserialize(
+                                                                        "<red>You have reached your maximum member limit (" + maxMembers
+                                                                                        + " members). Upgrade your claim limit to invite more."));
+                                                        return;
+                                                }
                                                 OnlinePlayerSelectorGUI.open(p, plugin, target -> {
                                                         // Callback: target selected
                                                         if (profile.isOwner(target.getUniqueId())) {
@@ -92,6 +107,18 @@ public class MemberManagementGUI {
                                                         if (profile.isMember(target.getUniqueId())) {
                                                                 p.sendMessage(plugin.getConfigManager()
                                                                                 .getMessage("already-member"));
+                                                                return;
+                                                        }
+                                                        if (!plugin.getClaimManager().canCreateProfile(target.getUniqueId())) {
+                                                                p.sendMessage(plugin.getConfigManager()
+                                                                                .getMessage("target-already-in-claim",
+                                                                                                "<player>", target.getName()));
+                                                                return;
+                                                        }
+                                                        if (profile.getMemberRoles().size() >= maxMembers && !p.hasPermission("landclaim.admin")) {
+                                                                p.sendMessage(GuiHelper.MM.deserialize(
+                                                                                "<red>You have reached your maximum member limit (" + maxMembers
+                                                                                                + " members)."));
                                                                 return;
                                                         }
 

@@ -44,10 +44,25 @@ public class WarpManagementGUI {
                                         public ClickAction clickAction() {
                                                 return (p, e) -> {
                                                         if (e.getClick() == ClickType.RIGHT) {
+                                                                boolean canManageWarps = profile.canManage(p)
+                                                                                || org.ayosynk.landClaimPlugin.managers.PermissionResolver
+                                                                                                .hasPermission(profile, p.getUniqueId(), "WARP_MANAGE");
+                                                                if (!canManageWarps) {
+                                                                        p.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                                                                        return;
+                                                                }
                                                                 p.closeInventory();
                                                                 WarpControlPanelGUI.open(p, profile, plugin, warp);
                                                         } else {
                                                                 p.closeInventory();
+                                                                if (plugin.getCombatManager().isInCombat(p)) {
+                                                                        p.sendMessage(plugin.getConfigManager().getMessage("in-combat"));
+                                                                        return;
+                                                                }
+                                                                if (warp.getLocation() == null || warp.getLocation().getWorld() == null) {
+                                                                        p.sendMessage(plugin.getConfigManager().getMessage("warp-not-found", "<name>", warp.getName()));
+                                                                        return;
+                                                                }
                                                                 p.teleportAsync(warp.getLocation())
                                                                                 .thenAccept(success -> {
                                                                                         if (success) {

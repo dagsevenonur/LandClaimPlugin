@@ -20,6 +20,13 @@ import java.util.Map;
 public class WarpChangeIconGUI {
 
         public static void open(Player player, ClaimProfile profile, LandClaimPlugin plugin, Warp warp) {
+                boolean canManageWarps = profile.canManage(player)
+                                || org.ayosynk.landClaimPlugin.managers.PermissionResolver
+                                                .hasPermission(profile, player.getUniqueId(), "WARP_MANAGE");
+                if (!canManageWarps) {
+                        player.sendMessage(plugin.getConfigManager().getMessage("no-permission"));
+                        return;
+                }
                 FoliaScheduler.runAsync(plugin, () -> {
                         WarpChangeIconConfig config = plugin.getConfigManager().getWarpChangeIconConfig();
 
@@ -46,13 +53,14 @@ public class WarpChangeIconGUI {
                                         public ClickAction clickAction() {
                                                 return (p, e) -> {
                                                         p.closeInventory();
-                                                        warp.setIcon(mat);
-                                                        plugin.getWarpManager().setWarp(profile.getProfileId(),
+                                                        if (plugin.getWarpManager().setWarp(profile.getProfileId(),
                                                                         warp.getName(),
-                                                                        warp.getLocation(), warp.getIcon());
-                                                        p.sendMessage(plugin.getConfigManager().getMessage(
-                                                                        "warp-icon-updated",
-                                                                        "<name>", warp.getName()));
+                                                                        warp.getLocation(), mat, warp.isPublic())) {
+                                                                warp.setIcon(mat);
+                                                                p.sendMessage(plugin.getConfigManager().getMessage(
+                                                                                "warp-icon-updated",
+                                                                                "<name>", warp.getName()));
+                                                        }
                                                         WarpControlPanelGUI.open(p, profile, plugin, warp);
                                                 };
                                         }

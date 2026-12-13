@@ -68,9 +68,9 @@ public final class WildernessProtection {
         if (deniedFlags == null || deniedFlags.isEmpty() || flag == null) {
             return false;
         }
-        String upper = flag.toUpperCase();
+        String upper = flag.toUpperCase(java.util.Locale.ROOT);
         for (String denied : deniedFlags) {
-            if (denied != null && denied.toUpperCase().equals(upper)) {
+            if (denied != null && denied.toUpperCase(java.util.Locale.ROOT).equals(upper)) {
                 return true;
             }
         }

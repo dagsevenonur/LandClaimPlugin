@@ -33,8 +33,8 @@ public class AllyCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.ally", plugin)) return;
                     String targetName = context.get("name");
 
-                    ClaimProfile senderProfile = claimManager.getProfile(player.getUniqueId());
-                    if (senderProfile == null) {
+                    ClaimProfile senderProfile = claimManager.getActiveProfile(player);
+                    if (senderProfile == null || !senderProfile.isOwner(player.getUniqueId())) {
                         player.sendMessage(configManager.getMessage("not-owner"));
                         return;
                     }
@@ -55,7 +55,7 @@ public class AllyCommand implements LandClaimCommand {
                         return;
                     }
 
-                    claimManager.sendAllyInvite(player, targetProfile);
+                    claimManager.sendAllyInvite(player, senderProfile, targetProfile);
                 }));
 
         commandManager.command(base.literal("ally").literal("accept")
@@ -63,8 +63,8 @@ public class AllyCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.ally", plugin)) return;
-                    ClaimProfile profile = claimManager.getProfile(player.getUniqueId());
-                    if (profile == null) {
+                    ClaimProfile profile = claimManager.getActiveProfile(player);
+                    if (profile == null || !profile.isOwner(player.getUniqueId())) {
                         player.sendMessage(configManager.getMessage("not-owner"));
                         return;
                     }
@@ -94,7 +94,7 @@ public class AllyCommand implements LandClaimCommand {
                     claimManager.saveAndSync(senderProfile);
 
                     player.sendMessage(configManager.getMessage("ally-accepted", "<name>", senderProfile.getName()));
-                    Player senderOwner = Bukkit.getPlayer(senderProfile.getProfileId());
+                    Player senderOwner = Bukkit.getPlayer(senderProfile.getOwnerId());
                     if (senderOwner != null && senderOwner.isOnline()) {
                         senderOwner.sendMessage(
                                 configManager.getMessage("ally-accepted-target", "<name>", profile.getName()));
@@ -106,8 +106,8 @@ public class AllyCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.ally", plugin)) return;
-                    ClaimProfile profile = claimManager.getProfile(player.getUniqueId());
-                    if (profile == null) {
+                    ClaimProfile profile = claimManager.getActiveProfile(player);
+                    if (profile == null || !profile.isOwner(player.getUniqueId())) {
                         player.sendMessage(configManager.getMessage("not-owner"));
                         return;
                     }
@@ -130,8 +130,8 @@ public class AllyCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.ally", plugin)) return;
-                    ClaimProfile profile = claimManager.getProfile(player.getUniqueId());
-                    if (profile == null) {
+                    ClaimProfile profile = claimManager.getActiveProfile(player);
+                    if (profile == null || !profile.isOwner(player.getUniqueId())) {
                         player.sendMessage(configManager.getMessage("not-owner"));
                         return;
                     }

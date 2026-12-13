@@ -54,7 +54,9 @@ public class ProfileSelectorGUI {
                     public ItemStack render(Player viewer) {
                         Material mat;
                         try {
-                            mat = Material.valueOf(isActive ? config.activeProfileMaterial.toUpperCase() : config.inactiveProfileMaterial.toUpperCase());
+                            mat = Material.valueOf(isActive
+                                    ? config.activeProfileMaterial.toUpperCase(java.util.Locale.ROOT)
+                                    : config.inactiveProfileMaterial.toUpperCase(java.util.Locale.ROOT));
                         } catch (Exception ex) {
                             mat = isActive ? Material.ENCHANTED_BOOK : Material.BOOK;
                         }

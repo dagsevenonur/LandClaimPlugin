@@ -202,12 +202,63 @@ public class ClaimDecayManager {
             return true;
         }
 
-        Player online = Bukkit.getPlayer(playerId);
-        if (online != null && exemptPermission != null && !exemptPermission.isBlank()) {
-            return online.hasPermission(exemptPermission);
+        if (exemptPermission != null && !exemptPermission.isBlank()) {
+            Player online = Bukkit.getPlayer(playerId);
+            if (online != null) {
+                return online.hasPermission(exemptPermission);
+            }
+            return hasOfflinePermission(playerId, exemptPermission);
         }
 
         return false;
+    }
+
+    /**
+     * Evaluates a permission node for an offline player via Vault Permission or LuckPerms API
+     * (zero compile-time dependency), falling back to OP status if neither is installed.
+     */
+    private boolean hasOfflinePermission(UUID playerId, String permission) {
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(playerId);
+
+        // 1. Try Vault Permission provider (supports LuckPerms, PEX, GroupManager offline lookups)
+        try {
+            if (Bukkit.getPluginManager().getPlugin("Vault") != null) {
+                Class<?> permClass = Class.forName("net.milkbowl.vault.permission.Permission");
+                org.bukkit.plugin.RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(permClass);
+                if (rsp != null && rsp.getProvider() != null) {
+                    Method playerHas = permClass.getMethod("playerHas", String.class, OfflinePlayer.class, String.class);
+                    Object result = playerHas.invoke(rsp.getProvider(), null, offline, permission);
+                    if (result instanceof Boolean b) {
+                        return b;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // 2. Try LuckPerms API directly (when LuckPerms is installed without Vault)
+        try {
+            if (Bukkit.getPluginManager().getPlugin("LuckPerms") != null) {
+                Class<?> providerClass = Class.forName("net.luckperms.api.LuckPermsProvider");
+                Object lp = providerClass.getMethod("get").invoke(null);
+                Object userManager = lp.getClass().getMethod("getUserManager").invoke(lp);
+                Object future = userManager.getClass().getMethod("loadUser", UUID.class).invoke(userManager, playerId);
+                Object user = future.getClass().getMethod("join").invoke(future);
+                if (user != null) {
+                    Object cachedData = user.getClass().getMethod("getCachedData").invoke(user);
+                    Object permData = cachedData.getClass().getMethod("getPermissionData").invoke(cachedData);
+                    Object tristate = permData.getClass().getMethod("checkPermission", String.class).invoke(permData, permission);
+                    Object allowed = tristate.getClass().getMethod("asBoolean").invoke(tristate);
+                    if (allowed instanceof Boolean b) {
+                        return b;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // 3. Fallback for offline server operators
+        return offline.isOp();
     }
 
     public void setExempt(UUID playerId, boolean exempt) {

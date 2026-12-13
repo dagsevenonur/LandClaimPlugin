@@ -34,23 +34,27 @@ public class PlayerTrustPermissionGUI {
 
                         List<GuiItem> contentItems = new ArrayList<>();
 
-                        // Ensure the trusted player has a flag set
+                        // Ensure the trusted player has a thread-safe flag set
                         Set<String> playerFlags = profile.getTrustedFlags(targetPlayerId);
                         if (playerFlags == null) {
-                                playerFlags = new HashSet<>();
-                                profile.setTrustedFlags(targetPlayerId, playerFlags);
+                                profile.addTrustedPlayer(targetPlayerId);
+                                playerFlags = profile.getTrustedFlags(targetPlayerId);
                         }
                         final Set<String> flags = playerFlags;
 
                         for (Map.Entry<String, VisitorSettingsConfig.ItemConfig> entry : config.flags.entrySet()) {
-                                String flagId = entry.getKey();
-                                if (flagId.equals("CLAIM_LAND")) continue;
+                                String flagId = entry.getKey().toUpperCase(Locale.ROOT);
+                                if (flagId.equals("CLAIM_LAND") || flagId.equals("ADMIN_MENU")
+                                                || flagId.equals("MANAGE_SETTINGS") || flagId.equals("MANAGE_MEMBERS")
+                                                || flagId.equals("MANAGE_ROLES") || flagId.equals("MANAGE_FARMER")
+                                                || flagId.equals("WARP_MANAGE"))
+                                        continue;
                                 VisitorSettingsConfig.ItemConfig flagConfig = entry.getValue();
 
                                 contentItems.add(new GuiItem() {
                                         @Override
                                         public ItemStack render(Player viewer) {
-                                                boolean hasFlag = flags.contains(flagId.toUpperCase());
+                                                boolean hasFlag = flags.contains(flagId);
                                                 ItemStack item = GuiHelper.buildItemStack(flagConfig.material,
                                                                 flagConfig.name, flagConfig.lore);
                                                 ItemMeta meta = item.getItemMeta();
@@ -79,22 +83,13 @@ public class PlayerTrustPermissionGUI {
                                         @Override
                                         public ClickAction clickAction() {
                                                 return (p, e) -> {
-                                                        String upper = flagId.toUpperCase();
-                                                        if (flags.contains(upper)) {
-                                                                flags.remove(upper);
+                                                        if (flags.contains(flagId)) {
+                                                                flags.remove(flagId);
                                                         } else {
-                                                                flags.add(upper);
+                                                                flags.add(flagId);
                                                         }
 
-                                                        // Save asynchronously
-                                                        plugin.getDatabaseManager().getProfileDao().saveProfile(profile)
-                                                                        .thenRun(() -> {
-                                                                                if (plugin.getRedisManager() != null) {
-                                                                                        plugin.getRedisManager()
-                                                                                                        .publishUpdate("INVALIDATE_PROFILE",
-                                                                                                                        profile.getProfileId());
-                                                                                }
-                                                                        });
+                                                        plugin.getClaimManager().saveAndSync(profile);
 
                                                         // Refresh page
                                                         if (e.getView().getTopInventory()

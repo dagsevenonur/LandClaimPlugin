@@ -10,12 +10,16 @@ import org.ayosynk.landClaimPlugin.models.ChunkPosition;
 import org.ayosynk.landClaimPlugin.models.ClaimProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Vehicle;
+import org.bukkit.entity.minecart.ExplosiveMinecart;
 import org.bukkit.entity.minecart.HopperMinecart;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
@@ -33,6 +37,16 @@ public class VehicleProtectionListener implements Listener {
             ConfigManager configManager) {
         this.claimManager = claimManager;
         this.configManager = configManager;
+    }
+
+    private Player resolveAttacker(Entity attacker) {
+        if (attacker instanceof Player player) {
+            return player;
+        }
+        if (attacker instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) {
+            return shooter;
+        }
+        return null;
     }
 
     private boolean checkPermission(Player player, ChunkPosition pos, org.bukkit.event.Cancellable event,
@@ -64,19 +78,25 @@ public class VehicleProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onVehicleDamage(VehicleDamageEvent event) {
-        if (event.getAttacker() instanceof Player) {
-            Player player = (Player) event.getAttacker();
-            ChunkPosition pos = new ChunkPosition(event.getVehicle().getLocation());
+        Entity attacker = event.getAttacker();
+        ChunkPosition pos = new ChunkPosition(event.getVehicle().getLocation());
+        Player player = resolveAttacker(attacker);
+        if (player != null) {
             checkPermission(player, pos, event, "DESTROY_VEHICLES");
+        } else if (attacker != null && claimManager.isChunkClaimed(pos)) {
+            event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onVehicleDestroy(VehicleDestroyEvent event) {
-        if (event.getAttacker() instanceof Player) {
-            Player player = (Player) event.getAttacker();
-            ChunkPosition pos = new ChunkPosition(event.getVehicle().getLocation());
+        Entity attacker = event.getAttacker();
+        ChunkPosition pos = new ChunkPosition(event.getVehicle().getLocation());
+        Player player = resolveAttacker(attacker);
+        if (player != null) {
             checkPermission(player, pos, event, "DESTROY_VEHICLES");
+        } else if (attacker != null && claimManager.isChunkClaimed(pos)) {
+            event.setCancelled(true);
         }
     }
 
@@ -89,21 +109,49 @@ public class VehicleProtectionListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityPlace(EntityPlaceEvent event) {
+        Player player = event.getPlayer();
+        if (player == null) {
+            return;
+        }
+        if (event.getEntity() instanceof Vehicle) {
+            ChunkPosition pos = new ChunkPosition(event.getEntity().getLocation());
+            checkPermission(player, pos, event, "PLACE_VEHICLES");
+        }
+    }
+
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onVehicleMove(VehicleMoveEvent event) {
-        // Prevent hopper minecarts from entering claims they didn't originate from
-        if (event.getVehicle() instanceof HopperMinecart) {
-            ChunkPosition fromChunk = new ChunkPosition(event.getFrom());
-            ChunkPosition toChunk = new ChunkPosition(event.getTo());
+        ChunkPosition fromChunk = new ChunkPosition(event.getFrom());
+        ChunkPosition toChunk = new ChunkPosition(event.getTo());
+        if (fromChunk.equals(toChunk)) {
+            return;
+        }
 
-            if (!fromChunk.equals(toChunk) && claimManager.isChunkClaimed(toChunk)) {
-                UUID toOwner = claimManager.getChunkOwner(toChunk);
-                UUID fromOwner = claimManager.isChunkClaimed(fromChunk) ? claimManager.getChunkOwner(fromChunk) : null;
+        ClaimProfile toProfile = claimManager.getProfileAt(toChunk);
+        if (toProfile == null) {
+            return;
+        }
 
-                if (fromOwner == null || !fromOwner.equals(toOwner)) {
-                    event.getVehicle().setVelocity(new org.bukkit.util.Vector(0, 0, 0));
-                    event.getVehicle().teleportAsync(event.getFrom());
-                }
+        // Prevent banned players from riding vehicles into claims they are banned from
+        for (Entity passenger : event.getVehicle().getPassengers()) {
+            if (passenger instanceof Player p && !p.hasPermission("landclaim.admin")
+                    && toProfile.isBanned(p.getUniqueId())) {
+                event.getVehicle().setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                event.getVehicle().teleportAsync(event.getFrom());
+                return;
+            }
+        }
+
+        // Prevent hopper and TNT minecarts from entering claims they didn't originate from
+        if (event.getVehicle() instanceof HopperMinecart || event.getVehicle() instanceof ExplosiveMinecart) {
+            UUID toOwner = toProfile.getProfileId();
+            UUID fromOwner = claimManager.isChunkClaimed(fromChunk) ? claimManager.getChunkOwner(fromChunk) : null;
+
+            if (fromOwner == null || !fromOwner.equals(toOwner)) {
+                event.getVehicle().setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                event.getVehicle().teleportAsync(event.getFrom());
             }
         }
     }
@@ -113,14 +161,14 @@ public class VehicleProtectionListener implements Listener {
         if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)
             return;
 
-        if (event.getItem() == null)
+        if (event.getItem() == null || event.getClickedBlock() == null)
             return;
 
         String materialName = event.getItem().getType().name();
-        if (materialName.endsWith("_BOAT") || materialName.endsWith("_MINECART") || materialName.equals("MINECART")) {
+        if (materialName.endsWith("_BOAT") || materialName.endsWith("_CHEST_BOAT")
+                || materialName.endsWith("_RAFT") || materialName.endsWith("_CHEST_RAFT")
+                || materialName.endsWith("_MINECART") || materialName.equals("MINECART")) {
             Player player = event.getPlayer();
-            // Check the block adjacent to the clicked block face (where the vehicle would
-            // spawn)
             org.bukkit.block.Block placedBlock = event.getClickedBlock().getRelative(event.getBlockFace());
             ChunkPosition pos = new ChunkPosition(placedBlock.getLocation());
             checkPermission(player, pos, event, "PLACE_VEHICLES");

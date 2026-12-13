@@ -18,7 +18,7 @@ public final class PlaceholderResolver {
     public static String resolve(LandClaimPlugin plugin, OfflinePlayer offlinePlayer, String params) {
         if (offlinePlayer == null) return "";
 
-        String key = params.toLowerCase();
+        String key = params.toLowerCase(java.util.Locale.ROOT);
         Player p = offlinePlayer.getPlayer();
         UUID playerId = offlinePlayer.getUniqueId();
 
@@ -219,7 +219,7 @@ public final class PlaceholderResolver {
     public static String resolveRelational(LandClaimPlugin plugin, Player one, Player two, String params) {
         if (one == null || two == null) return null;
 
-        String key = params.toLowerCase();
+        String key = params.toLowerCase(java.util.Locale.ROOT);
         ClaimProfile oneProfile = plugin.getClaimManager().getActiveProfile(one);
         UUID twoId = two.getUniqueId();
 

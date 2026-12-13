@@ -28,33 +28,41 @@ public class BlockPermissionResolver {
         if (type == Material.BELL)
             return BlockPermission.BELLS;
 
-        // 2. Containers (Catches Chests, Barrels, Crafters, Hoppers, Shulker Boxes,
-        // Furnaces, etc.)
-        // Must come AFTER Lectern since Lectern implements InventoryHolder but has its
-        // own permission.
-        if (block.getState() instanceof InventoryHolder) {
-            return BlockPermission.CONTAINERS;
-        }
-
-        // 3. Tag-based matching
+        // 2. Fast Material & Tag checks BEFORE touching block.getState()
         if (Tag.DOORS.isTagged(type))
             return BlockPermission.DOORS;
         if (Tag.TRAPDOORS.isTagged(type))
             return BlockPermission.TRAPDOORS;
         if (Tag.FENCE_GATES.isTagged(type))
             return BlockPermission.FENCE_GATES;
-        if (Tag.BEDS.isTagged(type))
+        if (Tag.BEDS.isTagged(type) || type == Material.RESPAWN_ANCHOR)
             return BlockPermission.BEDS;
 
         if (Tag.BUTTONS.isTagged(type)
                 || Tag.PRESSURE_PLATES.isTagged(type)
                 || type == Material.LEVER
                 || type == Material.TRIPWIRE_HOOK
-                || type == Material.DAYLIGHT_DETECTOR) {
+                || type == Material.DAYLIGHT_DETECTOR
+                || type == Material.REPEATER
+                || type == Material.COMPARATOR
+                || type == Material.NOTE_BLOCK) {
             return BlockPermission.REDSTONE;
         }
 
-        // 4. Workstations (Explicit set to avoid catching unrelated blocks)
+        // Interactive storage / display blocks
+        if (type == Material.JUKEBOX
+                || type == Material.CHISELED_BOOKSHELF
+                || type == Material.DECORATED_POT
+                || type == Material.FLOWER_POT
+                || Tag.FLOWER_POTS.isTagged(type)
+                || type == Material.BEEHIVE
+                || type == Material.BEE_NEST
+                || type == Material.CAMPFIRE
+                || type == Material.SOUL_CAMPFIRE) {
+            return BlockPermission.CONTAINERS;
+        }
+
+        // 3. Workstations
         switch (type) {
             case ANVIL:
             case CHIPPED_ANVIL:
@@ -72,7 +80,15 @@ public class BlockPermissionResolver {
             case BEACON:
                 return BlockPermission.WORKSTATIONS;
             default:
-                return null;
+                break;
         }
+
+        // 4. Containers (Chests, Barrels, Crafters, Hoppers, Shulker Boxes, Furnaces, etc.)
+        // Use getState(false) to avoid full NBT snapshot allocation on Paper.
+        if (block.getState(false) instanceof InventoryHolder) {
+            return BlockPermission.CONTAINERS;
+        }
+
+        return null;
     }
 }

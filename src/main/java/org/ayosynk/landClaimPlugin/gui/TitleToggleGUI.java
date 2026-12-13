@@ -43,7 +43,7 @@ public class TitleToggleGUI {
             ingredients.put('T', GuiHelper.buildSlot(config.titleToggle.material, config.titleToggle.name,
                     toggleLore, (p, e) -> {
                         profile.setEnterTitleEnabled(!profile.isEnterTitleEnabled());
-                        plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                        plugin.getClaimManager().saveAndSync(profile);
                         open(player, profile, plugin);
                     }));
 
@@ -62,7 +62,7 @@ public class TitleToggleGUI {
                         if (e.getClick() == ClickType.RIGHT) {
                             // Toggle mode
                             profile.setEnterTitleMode(enterIsSub ? "TITLE" : "SUBTITLE");
-                            plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                            plugin.getClaimManager().saveAndSync(profile);
                             open(player, profile, plugin);
                         } else {
                             // Open AnvilGUI to set text
@@ -72,11 +72,12 @@ public class TitleToggleGUI {
                                             p.sendMessage(GuiHelper.MM.deserialize(
                                                     plugin.getConfigManager()
                                                             .getMessagesConfig().titleCancelled));
+                                        } else if (input.length() > 255 || input.toLowerCase(java.util.Locale.ROOT).contains("<click:")) {
+                                            p.sendMessage(GuiHelper.MM.deserialize(
+                                                    "<red>Title must be at most 255 characters and cannot contain click tags."));
                                         } else {
                                             profile.setEnterTitle(input);
-                                            plugin.getDatabaseManager()
-                                                    .getProfileDao()
-                                                    .saveProfile(profile);
+                                            plugin.getClaimManager().saveAndSync(profile);
                                             p.sendMessage(GuiHelper.MM.deserialize(
                                                     plugin.getConfigManager()
                                                             .getMessagesConfig().titleUpdated));
@@ -102,7 +103,7 @@ public class TitleToggleGUI {
                         if (e.getClick() == ClickType.RIGHT) {
                             // Toggle mode
                             profile.setLeaveTitleMode(leaveIsSub ? "TITLE" : "SUBTITLE");
-                            plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                            plugin.getClaimManager().saveAndSync(profile);
                             open(player, profile, plugin);
                         } else {
                             // Open AnvilGUI to set text
@@ -112,11 +113,12 @@ public class TitleToggleGUI {
                                             p.sendMessage(GuiHelper.MM.deserialize(
                                                     plugin.getConfigManager()
                                                             .getMessagesConfig().titleCancelled));
+                                        } else if (input.length() > 255 || input.toLowerCase(java.util.Locale.ROOT).contains("<click:")) {
+                                            p.sendMessage(GuiHelper.MM.deserialize(
+                                                    "<red>Title must be at most 255 characters and cannot contain click tags."));
                                         } else {
                                             profile.setLeaveTitle(input);
-                                            plugin.getDatabaseManager()
-                                                    .getProfileDao()
-                                                    .saveProfile(profile);
+                                            plugin.getClaimManager().saveAndSync(profile);
                                             p.sendMessage(GuiHelper.MM.deserialize(
                                                     plugin.getConfigManager()
                                                             .getMessagesConfig().titleUpdated));

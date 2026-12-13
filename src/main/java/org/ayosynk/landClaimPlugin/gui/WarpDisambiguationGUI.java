@@ -27,22 +27,30 @@ public class WarpDisambiguationGUI {
             List<GuiItem> contentItems = new ArrayList<>();
 
             for (Map.Entry<UUID, Warp> entry : matches) {
-                UUID ownerId = entry.getKey();
+                UUID profileId = entry.getKey();
                 Warp warp = entry.getValue();
 
-                String ownerName = Bukkit.getOfflinePlayer(ownerId).getName();
-                if (ownerName == null) {
-                    ownerName = ownerId.toString();
+                ClaimProfile profile = plugin.getClaimManager().getProfileById(profileId);
+                String ownerName;
+                if (profile != null) {
+                    ownerName = profile.getDisplayOwnerName();
+                } else {
+                    ownerName = Bukkit.getOfflinePlayer(profileId).getName();
+                    if (ownerName == null) {
+                        ownerName = profileId.toString();
+                    }
                 }
                 final String finalOwnerName = ownerName;
-
-                ClaimProfile profile = plugin.getClaimManager().getProfile(ownerId);
                 String claimName = profile != null && profile.getName() != null ? profile.getName() : "Claim";
 
-                String locStr = warp.getLocation().getWorld().getName() + " ("
-                        + warp.getLocation().getBlockX() + ", "
-                        + warp.getLocation().getBlockY() + ", "
-                        + warp.getLocation().getBlockZ() + ")";
+                String worldName = (warp.getLocation() != null && warp.getLocation().getWorld() != null)
+                        ? warp.getLocation().getWorld().getName()
+                        : "Unknown";
+                String locStr = warp.getLocation() != null
+                        ? worldName + " (" + warp.getLocation().getBlockX() + ", "
+                                + warp.getLocation().getBlockY() + ", "
+                                + warp.getLocation().getBlockZ() + ")"
+                        : worldName;
 
                 contentItems.add(new GuiItem() {
                     @Override

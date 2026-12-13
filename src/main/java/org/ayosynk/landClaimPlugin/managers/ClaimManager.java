@@ -188,7 +188,12 @@ public class ClaimManager {
      */
     public ClaimProfile getActiveProfile(Player player) {
         if (!plugin.getConfigManager().isMultiProfilesEnabled()) {
-            return getProfile(player.getUniqueId());
+            ClaimProfile direct = getProfile(player.getUniqueId());
+            if (direct != null && direct.isOwner(player.getUniqueId())) {
+                return direct;
+            }
+            java.util.List<ClaimProfile> owned = getOwnedProfiles(player.getUniqueId());
+            return owned.isEmpty() ? null : owned.get(0);
         }
         
         org.ayosynk.landClaimPlugin.models.ClaimPlayer cp = plugin.getCacheManager().getPlayerCache().getIfPresent(player.getUniqueId());
@@ -320,12 +325,21 @@ public class ClaimManager {
     }
 
     public void sendAllyInvite(Player sender, ClaimProfile targetProfile) {
-        addAllyInvite(targetProfile.getProfileId(), sender.getUniqueId());
+        ClaimProfile senderProfile = getActiveProfile(sender);
+        if (senderProfile == null) {
+            sender.sendMessage(configManager.getMessage("not-owner"));
+            return;
+        }
+        sendAllyInvite(sender, senderProfile, targetProfile);
+    }
+
+    public void sendAllyInvite(Player sender, ClaimProfile senderProfile, ClaimProfile targetProfile) {
+        addAllyInvite(targetProfile.getProfileId(), senderProfile.getProfileId());
         sender.sendMessage(configManager.getMessage("ally-invite-sent", "<name>", targetProfile.getName()));
 
-        Player targetOwner = Bukkit.getPlayer(targetProfile.getProfileId());
+        Player targetOwner = Bukkit.getPlayer(targetProfile.getOwnerId());
         if (targetOwner != null && targetOwner.isOnline()) {
-            targetOwner.sendMessage(configManager.getMessage("ally-invite-received", "<name>", sender.getName()));
+            targetOwner.sendMessage(configManager.getMessage("ally-invite-received", "<name>", senderProfile.getName()));
         }
     }
 
@@ -360,10 +374,10 @@ public class ClaimManager {
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) return;
 
-        pendingTrustInvites.put(target.getUniqueId(), sender.getUniqueId());
+        pendingTrustInvites.put(target.getUniqueId(), profile.getProfileId());
 
         sender.sendMessage(configManager.getMessage("trust-invited", "<player>", target.getName()));
-        target.sendMessage(configManager.getMessage("trust-invite-received", "<owner>", sender.getName()));
+        target.sendMessage(configManager.getMessage("trust-invite-received", "<owner>", profile.getName()));
     }
 
     public UUID getAndRemoveTrustInvite(UUID inviteeId) {
@@ -393,7 +407,7 @@ public class ClaimManager {
             return true; // Limit checks handled individually when creating profile.
         }
 
-        if (getProfile(playerId) != null) return false;
+        if (!getOwnedProfiles(playerId).isEmpty()) return false;
         
         for (ClaimProfile profile : plugin.getCacheManager().getProfileCache().asMap().values()) {
             if (profile.isMember(playerId)) {
@@ -808,6 +822,9 @@ public class ClaimManager {
         if (plugin.getFarmerManager() != null) {
             plugin.getFarmerManager().handleProfileDeleted(profile.getProfileId());
         }
+        if (plugin.getWarpManager() != null) {
+            plugin.getWarpManager().deleteAllWarpsForProfile(profile.getProfileId());
+        }
 
         plugin.getCacheManager().getProfileCache().invalidate(profile.getProfileId());
 
@@ -838,116 +855,103 @@ public class ClaimManager {
     /**
      * Transfer ownership of an entire profile to a new owner.
      */
-    public boolean transferOwnership(UUID oldOwnerId, UUID newOwnerId) {
-        ClaimProfile profile = getProfile(oldOwnerId);
+    public boolean transferOwnership(UUID profileOrOwnerId, UUID newOwnerId) {
+        ClaimProfile profile = getProfileById(profileOrOwnerId);
+        if (profile == null) {
+            profile = getProfile(profileOrOwnerId);
+        }
+        if (profile == null) {
+            List<ClaimProfile> owned = getOwnedProfiles(profileOrOwnerId);
+            if (!owned.isEmpty()) {
+                profile = owned.get(0);
+            }
+        }
         if (profile == null)
             return false;
 
-        // New owner cannot already own a profile
-        if (getProfile(newOwnerId) != null)
+        UUID originalOwnerId = profile.getOwnerId();
+        if (newOwnerId.equals(originalOwnerId)) {
+            return true;
+        }
+
+        // In single-profile mode, new owner cannot already own a profile
+        if (!plugin.getConfigManager().isMultiProfilesEnabled() && !getOwnedProfiles(newOwnerId).isEmpty()) {
             return false;
+        }
 
-        // Remove from old owner cache
-        plugin.getCacheManager().getProfileCache().invalidate(oldOwnerId);
-
-        // Transfer
+        // Keep profileId immutable so cache key & DB primary key stay in sync
         profile.removeMember(newOwnerId);
         profile.removeTrustedPlayer(newOwnerId);
+        profile.removeBannedPlayer(newOwnerId);
         profile.setOwnerId(newOwnerId);
 
-        // Save under new owner
-        plugin.getCacheManager().getProfileCache().put(newOwnerId, profile);
+        plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
+        saveAndSync(profile);
 
-        // Delete old profile from DB, save new
-        plugin.getDatabaseManager().getProfileDao().deleteProfile(oldOwnerId)
-            .thenRun(() -> {
-                plugin.getDatabaseManager().getProfileDao().saveProfile(profile)
-                    .thenRun(() -> {
-                        if (plugin.getRedisManager() != null) {
-                            plugin.getRedisManager().publishUpdate("INVALIDATE_PROFILE", oldOwnerId);
-                            plugin.getRedisManager().publishUpdate("INVALIDATE_PROFILE", newOwnerId);
-                        }
-                    })
-                    .exceptionally(throwable -> {
-                        plugin.getLogger().severe("Failed to save transferred profile for " + newOwnerId + ": " + throwable.getMessage());
-                        throwable.printStackTrace();
-                        return null;
-                    });
-            })
-            .exceptionally(throwable -> {
-                plugin.getLogger().severe("Failed to delete old profile for " + oldOwnerId + ": " + throwable.getMessage());
-                throwable.printStackTrace();
-                return null;
-            });
+        Bukkit.getPluginManager().callEvent(
+                new org.ayosynk.landClaimPlugin.api.event.ClaimTransferEvent(profile, originalOwnerId, newOwnerId));
 
-        plugin.getVisualizationManager().invalidateCache(oldOwnerId);
+        if (plugin.getClaimStoneManager() != null) {
+            plugin.getClaimStoneManager().updateHologram(profile);
+        }
+        plugin.getVisualizationManager().invalidateCache(originalOwnerId);
         plugin.getVisualizationManager().invalidateCache(newOwnerId);
+        plugin.getVisualizationManager().invalidateCache(profile.getProfileId());
         plugin.getHookManager().refreshMapHooks();
         return true;
     }
 
     /**
      * Transfer ownership of an arbitrary claim profile to a new owner.
-     *
-     * <p>Unlike {@link #transferOwnership(UUID, UUID)}, this variant does
-     * <em>not</em> require the new owner to be profile-less. The claim
-     * profile is simply re-pointed at the new owner UUID. This is the
-     * right primitive for a marketplace / auction flow where the buyer
-     * may already have their own profile.</p>
-     *
-     * <p>Behavior:</p>
-     * <ul>
-     *   <li>If the new owner already has a profile, the new claim is
-     *       <em>merged into</em> the buyer's existing profile: ownership
-     *       of the transferred profile's chunks is moved to the buyer's
-     *       existing profile, and the seller's empty profile is dropped.
-     *       This is the friendliest behavior for a marketplace because
-     *       buyers don't lose their own claim when purchasing a second
-     *       one.</li>
-     *   <li>If the new owner has no profile, the transferred profile
-     *       is simply re-keyed to them.</li>
-     * </ul>
-     *
-     * @param profileId  the claim profile ID to transfer
-     * @param newOwnerId the player who should end up owning the claim
-     * @return true on success, false if the profile doesn't exist
      */
     public boolean transferClaimProfile(UUID profileId, UUID newOwnerId) {
         ClaimProfile source = getProfileById(profileId);
         if (source == null) return false;
         if (newOwnerId.equals(source.getOwnerId())) return true; // no-op
 
-        ClaimProfile buyerProfile = getProfile(newOwnerId);
-
         UUID originalOwnerId = source.getOwnerId();
+        List<ClaimProfile> buyerOwned = getOwnedProfiles(newOwnerId);
+        ClaimProfile buyerProfile = buyerOwned.isEmpty() ? null : buyerOwned.get(0);
 
-        if (buyerProfile != null) {
+        if (buyerProfile != null && !plugin.getConfigManager().isMultiProfilesEnabled()) {
             for (ChunkPosition c : new java.util.ArrayList<>(source.getOwnedChunks())) {
                 source.removeChunk(c);
                 buyerProfile.addChunk(c);
                 chunkToProfileMap.put(c, buyerProfile);
             }
-            UUID sourceOwner = source.getOwnerId();
-            plugin.getCacheManager().getProfileCache().invalidate(sourceOwner);
-            plugin.getCacheManager().getProfileCache().put(buyerProfile.getOwnerId(), buyerProfile);
-            plugin.getDatabaseManager().getProfileDao().saveProfile(buyerProfile);
-            plugin.getDatabaseManager().getProfileDao().deleteProfile(sourceOwner);
-            publishInvalidate(sourceOwner);
-            publishInvalidate(buyerProfile.getOwnerId());
+            UUID sourceProfileId = source.getProfileId();
+            if (plugin.getClaimStoneManager() != null) {
+                plugin.getClaimStoneManager().removeClaimStone(source);
+            }
+            if (plugin.getFarmerManager() != null) {
+                plugin.getFarmerManager().handleProfileDeleted(sourceProfileId);
+            }
+            if (plugin.getWarpManager() != null) {
+                plugin.getWarpManager().deleteAllWarpsForProfile(sourceProfileId);
+            }
+            plugin.getCacheManager().getProfileCache().invalidate(sourceProfileId);
+            plugin.getCacheManager().getProfileCache().put(buyerProfile.getProfileId(), buyerProfile);
+            saveAndSync(buyerProfile);
+            plugin.getDatabaseManager().getProfileDao().deleteProfile(sourceProfileId)
+                    .thenRun(() -> publishInvalidate(sourceProfileId));
         } else {
-            UUID oldOwnerId = source.getOwnerId();
-            plugin.getCacheManager().getProfileCache().invalidate(oldOwnerId);
+            source.removeMember(newOwnerId);
+            source.removeTrustedPlayer(newOwnerId);
+            source.removeBannedPlayer(newOwnerId);
             source.setOwnerId(newOwnerId);
-            plugin.getCacheManager().getProfileCache().put(newOwnerId, source);
-            plugin.getDatabaseManager().getProfileDao().saveProfile(source);
-            publishInvalidate(oldOwnerId);
-            publishInvalidate(newOwnerId);
+            plugin.getCacheManager().getProfileCache().put(source.getProfileId(), source);
+            saveAndSync(source);
+            if (plugin.getClaimStoneManager() != null) {
+                plugin.getClaimStoneManager().updateHologram(source);
+            }
         }
 
         Bukkit.getPluginManager().callEvent(
                 new org.ayosynk.landClaimPlugin.api.event.ClaimTransferEvent(source, originalOwnerId, newOwnerId));
 
+        plugin.getVisualizationManager().invalidateCache(originalOwnerId);
         plugin.getVisualizationManager().invalidateCache(newOwnerId);
+        plugin.getVisualizationManager().invalidateCache(source.getProfileId());
         plugin.getHookManager().refreshMapHooks();
         return true;
     }
@@ -968,9 +972,7 @@ public class ClaimManager {
     public int unclaimAllById(UUID profileId) {
         ClaimProfile profile = getProfileById(profileId);
         if (profile == null) return 0;
-        int count = profile.getOwnedChunks().size();
-        abandonProfile(profile.getOwnerId());
-        return count;
+        return abandonProfile(profile.getProfileId());
     }
 
     // ========== Internal helpers ==========

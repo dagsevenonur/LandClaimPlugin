@@ -13,8 +13,10 @@ import org.ayosynk.landClaimPlugin.util.FoliaScheduler;
 import org.bukkit.*;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -161,11 +163,10 @@ public class EventListener implements Listener {
 
             String message;
             if (isClaimed && newProfile != null) {
-                UUID ownerId = claimManager.getChunkOwner(currentPos);
                 String ownerName = newProfile.getColoredOwnerName();
                 String claimName = newProfile.getColoredName();
 
-                if (playerId.equals(ownerId)) {
+                if (newProfile.isOwner(playerId)) {
                     message = configManager.getActionBarMessage("actionbar-owned-by-you")
                             .replace("<claim>", claimName)
                             .replace("<name>", claimName);
@@ -213,6 +214,24 @@ public class EventListener implements Listener {
             return;
         }
         player.sendActionBar(MiniMessage.miniMessage().deserialize(message));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerTeleport(PlayerTeleportEvent event) {
+        Location to = event.getTo();
+        if (to == null || to.getWorld() == null) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player.hasPermission("landclaim.admin")) {
+            return;
+        }
+        ClaimProfile toProfile = claimManager.getProfileAt(new ChunkPosition(to));
+        if (toProfile != null && toProfile.isBanned(player.getUniqueId())) {
+            event.setCancelled(true);
+            player.sendMessage(configManager.getMessage("banned-from-claim",
+                    "<owner>", toProfile.getDisplayOwnerName()));
+        }
     }
 
     @EventHandler

@@ -51,11 +51,11 @@ public class Pl3xMapHook {
                 world.getLayerRegistry().register(layer);
             }
 
-            for (UUID playerId : getAllPlayerIds()) {
-                org.ayosynk.landClaimPlugin.models.ClaimProfile profile = claimManager.getProfile(playerId);
+            for (org.ayosynk.landClaimPlugin.models.ClaimProfile profile : claimManager.getAllProfiles()) {
                 if (profile == null)
                     continue;
 
+                UUID profileId = profile.getProfileId();
                 String playerName = profile.getDisplayOwnerName();
                 Set<ChunkPosition> claims = profile.getOwnedChunks().stream()
                         .filter(pos -> pos.world().equals(world.getName()))
@@ -73,13 +73,13 @@ public class Pl3xMapHook {
                         g = Integer.parseInt(hex.substring(2, 4), 16);
                         b = Integer.parseInt(hex.substring(4, 6), 16);
                     } catch (NumberFormatException ex) {
-                        Random rnd = new Random(playerId.getMostSignificantBits());
+                        Random rnd = new Random(profileId.getMostSignificantBits());
                         r = rnd.nextInt(200) + 55;
                         g = rnd.nextInt(200) + 55;
                         b = rnd.nextInt(200) + 55;
                     }
                 } else {
-                    Random rnd = new Random(playerId.getMostSignificantBits());
+                    Random rnd = new Random(profileId.getMostSignificantBits());
                     r = rnd.nextInt(200) + 55;
                     g = rnd.nextInt(200) + 55;
                     b = rnd.nextInt(200) + 55;
@@ -106,8 +106,8 @@ public class Pl3xMapHook {
                         points.add(Point.of(polygon[0][j], polygon[1][j]));
                     }
 
-                    Polygon marker = Marker.polygon(playerId.toString() + "_" + i,
-                            Marker.polyline(playerId.toString() + "_line_" + i, points));
+                    Polygon marker = Marker.polygon(profileId.toString() + "_" + i,
+                            Marker.polyline(profileId.toString() + "_line_" + i, points));
                     marker.setOptions(options);
 
                     layer.addMarker(marker);
@@ -194,19 +194,6 @@ public class Pl3xMapHook {
             }
         }
         return polygons;
-    }
-
-    private Set<UUID> getAllPlayerIds() {
-        Set<UUID> playerIds = new HashSet<>();
-        for (var offlinePlayer : Bukkit.getOfflinePlayers()) {
-            if (offlinePlayer.hasPlayedBefore()) {
-                UUID playerId = offlinePlayer.getUniqueId();
-                if (claimManager.getProfile(playerId) != null) {
-                    playerIds.add(playerId);
-                }
-            }
-        }
-        return playerIds;
     }
 
     public boolean isActive() {

@@ -148,7 +148,7 @@ public class MemberCommand implements LandClaimCommand {
 
                     profile.removeMember(targetId);
 
-                    plugin.getCacheManager().getProfileCache().put(player.getUniqueId(), profile);
+                    plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
                     claimManager.saveAndSync(profile);
 
                     player.sendMessage(configManager.getMessage("member-kicked", "<player>", targetName));
@@ -165,13 +165,13 @@ public class MemberCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.member", plugin)) return;
                     UUID playerId = player.getUniqueId();
 
-                    UUID ownerId = claimManager.getAndRemoveMemberInvite(playerId);
-                    if (ownerId == null) {
+                    UUID profileId = claimManager.getAndRemoveMemberInvite(playerId);
+                    if (profileId == null) {
                         player.sendMessage(configManager.getMessage("no-pending-invite"));
                         return;
                     }
 
-                    ClaimProfile profile = claimManager.getProfile(ownerId);
+                    ClaimProfile profile = claimManager.getProfileById(profileId);
                     if (profile == null) {
                         player.sendMessage(configManager.getMessage("invite-expired"));
                         return;
@@ -188,13 +188,13 @@ public class MemberCommand implements LandClaimCommand {
                     // Add as "Member" role by default
                     profile.setMemberRole(playerId, "Member");
 
-                    plugin.getCacheManager().getProfileCache().put(ownerId, profile);
+                    plugin.getCacheManager().getProfileCache().put(profile.getProfileId(), profile);
                     claimManager.saveAndSync(profile);
 
                     player.sendMessage(configManager.getMessage("invite-accepted",
-                            "<owner>", Bukkit.getOfflinePlayer(ownerId).getName()));
+                            "<owner>", profile.getDisplayOwnerName()));
 
-                    Player owner = Bukkit.getPlayer(ownerId);
+                    Player owner = Bukkit.getPlayer(profile.getOwnerId());
                     if (owner != null) {
                         owner.sendMessage(configManager.getMessage("member-joined",
                                 "<player>", player.getName()));
@@ -208,15 +208,16 @@ public class MemberCommand implements LandClaimCommand {
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.member", plugin)) return;
                     UUID playerId = player.getUniqueId();
 
-                    UUID ownerId = claimManager.getAndRemoveMemberInvite(playerId);
-                    if (ownerId == null) {
+                    UUID profileId = claimManager.getAndRemoveMemberInvite(playerId);
+                    if (profileId == null) {
                         player.sendMessage(configManager.getMessage("no-pending-invite"));
                         return;
                     }
 
                     player.sendMessage(configManager.getMessage("invite-denied"));
 
-                    Player owner = Bukkit.getPlayer(ownerId);
+                    ClaimProfile profile = claimManager.getProfileById(profileId);
+                    Player owner = profile != null ? Bukkit.getPlayer(profile.getOwnerId()) : Bukkit.getPlayer(profileId);
                     if (owner != null) {
                         owner.sendMessage(configManager.getMessage("invite-was-denied",
                                 "<player>", player.getName()));
