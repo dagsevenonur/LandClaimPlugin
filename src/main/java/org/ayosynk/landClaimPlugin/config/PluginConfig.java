@@ -171,6 +171,8 @@ public class PluginConfig extends OkaeriConfig {
             "For improved security, this can also be set via the LANDCLAIM_DB_PASSWORD environment variable."
         })
         public String password = "";
+        @Comment("Enable SSL/TLS encryption for MySQL/MariaDB connections (set to true for remote databases requiring SSL)")
+        public boolean useSSL = false;
         @Comment("Table prefix for all plugin tables in the database")
         public String tablePrefix = "lc_";
         @Comment("Maximum number of active database connections in the HikariCP pool")
@@ -200,7 +202,7 @@ public class PluginConfig extends OkaeriConfig {
     @Comment({
         "WorldGuard Adjacency Protection Gap",
         "Minimum distance in chunks that must be maintained between a player claim and any WorldGuard region.",
-        "Set to 0 to disable this gap restriction."
+        "Set to 0 to only prevent overlapping WorldGuard regions directly (no extra buffer chunks)."
     })
     public int worldguardGap = 0;
 

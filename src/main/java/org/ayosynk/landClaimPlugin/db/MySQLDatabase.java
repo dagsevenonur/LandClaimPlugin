@@ -27,9 +27,11 @@ public class MySQLDatabase implements Database {
         }
 
         HikariConfig config = new HikariConfig();
-        // Use SSL for security - credentials and data are encrypted
+        String sslParams = dbConfig.useSSL
+                ? "useSSL=true&requireSSL=true"
+                : "useSSL=false&allowPublicKeyRetrieval=true";
         config.setJdbcUrl("jdbc:mysql://" + dbConfig.host + ":" + dbConfig.port + "/" + dbConfig.databaseName
-                + "?useSSL=true&requireSSL=true&serverTimezone=UTC&autoReconnect=true");
+                + "?" + sslParams + "&serverTimezone=UTC&autoReconnect=true");
         config.setUsername(dbConfig.username);
         config.setPassword(password);
         config.setPoolName("LandClaim-MySQL");

@@ -46,8 +46,9 @@ public class SellCommand implements LandClaimCommand {
                     }
 
                     if (targetProfile == null) {
+                        String safeName = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(profileName);
                         player.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-                                .deserialize("<red>Could not find a claim profile owned by you named: " + profileName));
+                                .deserialize("<red>Could not find a claim profile owned by you named: " + safeName));
                         return;
                     }
 
@@ -57,8 +58,8 @@ public class SellCommand implements LandClaimCommand {
                     final ClaimProfile profileToSell = targetProfile;
 
                     if (isActive) {
-                        // Prompt for confirmation using ConfirmationGUI
-                        org.ayosynk.landClaimPlugin.gui.ConfirmationGUI.open(player, "§cSell Active Profile?",
+                        // Prompt for confirmation using ConfirmationGUI (MiniMessage format)
+                        org.ayosynk.landClaimPlugin.gui.ConfirmationGUI.open(player, "<red>Sell Active Profile?",
                                 () -> executeSell(player, profileToSell, price),
                                 () -> player.sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize("<gray>Listing cancelled."))
                         );

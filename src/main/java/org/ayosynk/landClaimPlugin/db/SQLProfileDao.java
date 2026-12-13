@@ -129,7 +129,7 @@ public class SQLProfileDao implements ProfileDao {
 
     @Override
     public CompletableFuture<Void> saveProfile(ClaimProfile profile) {
-        return CompletableFuture.runAsync(() -> {
+        return dbManager.runAsync(() -> {
             String p = prefix();
             boolean sqlite = isSqlite();
 
@@ -330,7 +330,7 @@ public class SQLProfileDao implements ProfileDao {
 
     @Override
     public CompletableFuture<Void> deleteProfile(UUID ownerId) {
-        return CompletableFuture.runAsync(() -> {
+        return dbManager.runAsync(() -> {
             String p = prefix();
             String oid = ownerId.toString();
 
@@ -369,7 +369,7 @@ public class SQLProfileDao implements ProfileDao {
 
     @Override
     public CompletableFuture<ClaimProfile> getProfile(UUID ownerId) {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             String p = prefix();
             try (Connection conn = dbManager.getDatabase().getConnection()) {
                 String name;
@@ -469,14 +469,14 @@ public class SQLProfileDao implements ProfileDao {
             } catch (SQLException e) {
                 plugin.getLogger().severe("Failed to load profile for " + ownerId);
                 e.printStackTrace();
+                throw new RuntimeException("Failed to load profile " + ownerId, e);
             }
-            return null;
         });
     }
 
     @Override
     public CompletableFuture<List<ClaimProfile>> getAllProfiles() {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             List<ClaimProfile> profiles = new ArrayList<>();
             String p = prefix();
             try (Connection conn = dbManager.getDatabase().getConnection();
@@ -496,6 +496,8 @@ public class SQLProfileDao implements ProfileDao {
                     String enterTitleMode = rs.getString("enter_title_mode");
                     String leaveTitleMode = rs.getString("leave_title_mode");
                     String ownerAlias = rs.getString("owner_alias");
+                    boolean pvpEnabled = rs.getBoolean("pvp_enabled");
+                    long pvpTimerEnd = rs.getLong("pvp_timer_end");
                     ClaimProfile profile = new ClaimProfile(profileId, realOwnerId, name);
                     profile.setClaimColor(claimColor);
                     profile.setVisualizationMode(visMode != null ? visMode : "DISPLAY_ENTITY");
@@ -510,6 +512,8 @@ public class SQLProfileDao implements ProfileDao {
                         profile.setLeaveTitleMode(leaveTitleMode);
                     if (ownerAlias != null)
                         profile.setOwnerAlias(ownerAlias);
+                    profile.setPvpEnabled(pvpEnabled);
+                    profile.setPvpTimerEnd(pvpTimerEnd);
                     profile.setBonusRoleSlots(rs.getInt("bonus_role_slots"));
                     profile.setBonusMemberSlots(rs.getInt("bonus_member_slots"));
                     profile.setBonusWarpSlots(rs.getInt("bonus_warp_slots"));
@@ -554,7 +558,7 @@ public class SQLProfileDao implements ProfileDao {
 
     @Override
     public CompletableFuture<UUID> getProfileOwnerByMember(UUID playerId) {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             String p = prefix();
             try (Connection conn = dbManager.getDatabase().getConnection();
                     PreparedStatement stmt = conn.prepareStatement(
@@ -574,7 +578,7 @@ public class SQLProfileDao implements ProfileDao {
 
     @Override
     public CompletableFuture<UUID> getProfileOwnerByTrusted(UUID playerId) {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             String p = prefix();
             try (Connection conn = dbManager.getDatabase().getConnection();
                     PreparedStatement stmt = conn.prepareStatement(
@@ -644,6 +648,7 @@ public class SQLProfileDao implements ProfileDao {
     }
 
     private void loadRoles(Connection conn, String p, ClaimProfile profile) throws SQLException {
+        List<Role> loadedRoles = new ArrayList<>();
         try (PreparedStatement stmt = conn
                 .prepareStatement("SELECT * FROM " + p + "profile_roles WHERE owner_id = ?")) {
             stmt.setString(1, profile.getProfileId().toString());
@@ -654,11 +659,20 @@ public class SQLProfileDao implements ProfileDao {
                     String flagsStr = rs.getString("flags");
                     if (flagsStr != null && !flagsStr.isEmpty()) {
                         for (String flag : flagsStr.split(",")) {
-                            role.addFlag(flag.trim());
+                            String trimmed = flag.trim();
+                            if (!trimmed.isEmpty()) {
+                                role.addFlag(trimmed);
+                            }
                         }
                     }
-                    profile.addRole(role);
+                    loadedRoles.add(role);
                 }
+            }
+        }
+        if (!loadedRoles.isEmpty()) {
+            profile.getRoles().clear();
+            for (Role role : loadedRoles) {
+                profile.addRole(role);
             }
         }
     }

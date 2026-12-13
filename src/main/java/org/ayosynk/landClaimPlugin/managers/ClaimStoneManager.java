@@ -317,8 +317,12 @@ public class ClaimStoneManager {
 
     public void cleanupAllDisplays() {
         for (TextDisplay display : activeHolograms.values()) {
-            if (display != null && !display.isDead()) {
-                display.remove();
+            try {
+                if (display != null && !display.isDead()) {
+                    display.remove();
+                }
+            } catch (Exception ignored) {
+                // Best-effort during shutdown (holograms are non-persistent)
             }
         }
         activeHolograms.clear();

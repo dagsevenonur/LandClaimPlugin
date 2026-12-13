@@ -11,16 +11,21 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ClaimDecayManager {
 
+    private record DecayCandidate(UUID profileId, UUID ownerId, String profileName, String ownerName, long inactiveDays) {}
+
     private final LandClaimPlugin plugin;
     private final ClaimManager claimManager;
     private final ConfigManager configManager;
     private final AtomicBoolean isRunning = new AtomicBoolean(false);
+    private FoliaScheduler.ScheduledHandle decayHandle;
 
     public ClaimDecayManager(LandClaimPlugin plugin, ClaimManager claimManager, ConfigManager configManager) {
         this.plugin = plugin;
@@ -37,9 +42,16 @@ public class ClaimDecayManager {
         long intervalTicks = checkIntervalHours * 3600L * 20L;
         long initialDelayTicks = 300L * 20L;
 
-        FoliaScheduler.runTaskTimer(plugin, () -> {
+        decayHandle = FoliaScheduler.runTaskTimer(plugin, () -> {
             runDecayCheck(null);
         }, initialDelayTicks, intervalTicks);
+    }
+
+    public void shutdown() {
+        if (decayHandle != null) {
+            decayHandle.cancel();
+            decayHandle = null;
+        }
     }
 
     public void runDecayCheck(CommandSender notifySender) {
@@ -56,15 +68,15 @@ public class ClaimDecayManager {
         }
 
         FoliaScheduler.runAsync(plugin, () -> {
+            boolean handedOffToSync = false;
             try {
                 int inactiveDaysConfig = configManager.getPluginConfig().decay.inactiveDays;
                 boolean onlyCheckOwner = configManager.getPluginConfig().decay.onlyCheckOwner;
                 String exemptPermission = configManager.getPluginConfig().decay.exemptPermission;
 
-                int decayedClaims = 0;
-                int freedChunks = 0;
+                List<DecayCandidate> candidates = new ArrayList<>();
 
-                for (ClaimProfile profile : claimManager.getAllProfiles()) {
+                for (ClaimProfile profile : new ArrayList<>(claimManager.getAllProfiles())) {
                     if (profile == null) continue;
                     UUID ownerId = profile.getOwnerId();
                     if (ownerId == null || ownerId.equals(ClaimProfile.ADMIN_PROFILE_ID)) {
@@ -94,7 +106,7 @@ public class ClaimDecayManager {
 
                     if (!onlyCheckOwner) {
                         boolean activeMemberFound = false;
-                        for (UUID memberId : profile.getMemberRoles().keySet()) {
+                        for (UUID memberId : new ArrayList<>(profile.getMemberRoles().keySet())) {
                             if (memberId.equals(ownerId)) continue;
                             OfflinePlayer member = Bukkit.getOfflinePlayer(memberId);
                             if (member.isOnline()) {
@@ -112,28 +124,69 @@ public class ClaimDecayManager {
                         }
                     }
 
-                    int chunks = claimManager.deleteProfile(profile.getProfileId(), ClaimDeleteEvent.DeleteReason.INACTIVITY_DECAY);
-                    decayedClaims++;
-                    freedChunks += chunks;
-
                     String ownerName = owner.getName() != null ? owner.getName() : ownerId.toString();
-                    plugin.getLogger().info("Decayed claim '" + profile.getName() + "' belonging to inactive player " + ownerName + " (offline for " + inactiveDays + " days). Freed " + chunks + " chunks.");
+                    candidates.add(new DecayCandidate(profile.getProfileId(), ownerId, profile.getName(), ownerName, inactiveDays));
                 }
 
-                if (notifySender != null) {
-                    notifySender.sendMessage(configManager.getMessage("admin-decay-run-finished",
-                            "<claims>", String.valueOf(decayedClaims),
-                            "<chunks>", String.valueOf(freedChunks)));
+                if (candidates.isEmpty() || !plugin.isEnabled()) {
+                    if (notifySender != null) {
+                        notifySender.sendMessage(configManager.getMessage("admin-decay-run-finished",
+                                "<claims>", "0",
+                                "<chunks>", "0"));
+                    }
+                    return;
                 }
 
-                if (decayedClaims > 0) {
-                    plugin.getLogger().info("Claim decay sweep finished. " + decayedClaims + " claims decayed, " + freedChunks + " chunks freed.");
+                // Perform profile deletion synchronously on the main/global thread so
+                // synchronous Bukkit events (ClaimDeleteEvent) and world cleanup are thread-safe.
+                handedOffToSync = true;
+                try {
+                    FoliaScheduler.runTask(plugin, () -> {
+                        try {
+                            int decayedClaims = 0;
+                            int freedChunks = 0;
+
+                            for (DecayCandidate candidate : candidates) {
+                                // Re-check online status in case the player logged in during the async scan
+                                if (Bukkit.getOfflinePlayer(candidate.ownerId()).isOnline()) {
+                                    continue;
+                                }
+                                int chunks = claimManager.deleteProfile(candidate.profileId(), ClaimDeleteEvent.DeleteReason.INACTIVITY_DECAY);
+                                decayedClaims++;
+                                freedChunks += chunks;
+
+                                plugin.getLogger().info("Decayed claim '" + candidate.profileName()
+                                        + "' belonging to inactive player " + candidate.ownerName()
+                                        + " (offline for " + candidate.inactiveDays() + " days). Freed " + chunks + " chunks.");
+                            }
+
+                            if (notifySender != null) {
+                                notifySender.sendMessage(configManager.getMessage("admin-decay-run-finished",
+                                        "<claims>", String.valueOf(decayedClaims),
+                                        "<chunks>", String.valueOf(freedChunks)));
+                            }
+
+                            if (decayedClaims > 0) {
+                                plugin.getLogger().info("Claim decay sweep finished. " + decayedClaims + " claims decayed, " + freedChunks + " chunks freed.");
+                            }
+                        } catch (Exception e) {
+                            plugin.getLogger().severe("Error occurred while applying claim decay: " + e.getMessage());
+                            e.printStackTrace();
+                        } finally {
+                            isRunning.set(false);
+                        }
+                    });
+                } catch (Throwable t) {
+                    handedOffToSync = false;
+                    throw t;
                 }
             } catch (Exception e) {
                 plugin.getLogger().severe("Error occurred during claim decay check: " + e.getMessage());
                 e.printStackTrace();
             } finally {
-                isRunning.set(false);
+                if (!handedOffToSync) {
+                    isRunning.set(false);
+                }
             }
         });
     }

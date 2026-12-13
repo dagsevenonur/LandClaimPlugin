@@ -57,7 +57,7 @@ public class SQLPlayerDao implements PlayerDao {
 
     @Override
     public CompletableFuture<Void> savePlayer(ClaimPlayer player) {
-        return CompletableFuture.runAsync(() -> {
+        return dbManager.runAsync(() -> {
             String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
             String sql = plugin.getConfigManager().getPluginConfig().database.type.equalsIgnoreCase("SQLITE")
                     ? "INSERT OR REPLACE INTO " + tablePrefix
@@ -88,7 +88,7 @@ public class SQLPlayerDao implements PlayerDao {
 
     @Override
     public CompletableFuture<ClaimPlayer> getPlayer(UUID playerId) {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
             String sql = "SELECT * FROM " + tablePrefix + "players WHERE uuid = ?";
 
@@ -125,7 +125,7 @@ public class SQLPlayerDao implements PlayerDao {
 
     @Override
     public CompletableFuture<java.util.List<UUID>> getExemptPlayerIds() {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
             String sql = "SELECT uuid FROM " + tablePrefix + "players WHERE decay_exempt = 1";
             java.util.List<UUID> list = new java.util.ArrayList<>();

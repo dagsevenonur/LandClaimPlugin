@@ -77,7 +77,7 @@ public class SQLWarpDao implements WarpDao {
 
     @Override
     public CompletableFuture<Map<UUID, Map<String, Warp>>> loadAllWarps() {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             Map<UUID, Map<String, Warp>> allWarps = new HashMap<>();
             String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
             String sql = "SELECT owner_id, name, world, x, y, z, yaw, pitch, icon, is_public FROM " + tablePrefix + "warps";
@@ -116,7 +116,7 @@ public class SQLWarpDao implements WarpDao {
 
     @Override
     public void saveWarp(UUID ownerId, Warp warp) {
-        CompletableFuture.runAsync(() -> {
+        dbManager.runAsync(() -> {
             String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
             String sql = "REPLACE INTO " + tablePrefix + "warps (owner_id, name, world, x, y, z, yaw, pitch, icon, is_public) " +
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -151,7 +151,7 @@ public class SQLWarpDao implements WarpDao {
 
     @Override
     public void deleteWarp(UUID ownerId, String name) {
-        CompletableFuture.runAsync(() -> {
+        dbManager.runAsync(() -> {
             String tablePrefix = plugin.getConfigManager().getPluginConfig().database.tablePrefix;
             String sql = "DELETE FROM " + tablePrefix + "warps WHERE owner_id = ? AND (name = ? OR LOWER(name) = LOWER(?))";
 

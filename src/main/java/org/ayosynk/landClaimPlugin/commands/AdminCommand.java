@@ -61,7 +61,7 @@ public class AdminCommand implements LandClaimCommand {
         manager.command(playerAdminBase.literal("check")
                 .handler(context -> {
                     Player player = context.sender().source();
-                    sendAdminClaimInfo(player);
+                    FoliaScheduler.runForPlayer(plugin, player, () -> sendAdminClaimInfo(player));
                 }));
 
         // /claim admin unclaim (Player only - requires player location)
@@ -170,31 +170,33 @@ public class AdminCommand implements LandClaimCommand {
         manager.command(playerAdminBase.literal("claim")
                 .handler(context -> {
                     Player player = context.sender().source();
-                    org.ayosynk.landClaimPlugin.models.ChunkPosition pos = new org.ayosynk.landClaimPlugin.models.ChunkPosition(player.getLocation());
+                    FoliaScheduler.runForPlayer(plugin, player, () -> {
+                        org.ayosynk.landClaimPlugin.models.ChunkPosition pos = new org.ayosynk.landClaimPlugin.models.ChunkPosition(player.getLocation());
 
-                    if (claimManager.isChunkClaimed(pos)) {
-                        UUID ownerId = claimManager.getChunkOwner(pos);
-                        ClaimProfile existingProfile = claimManager.getProfile(ownerId);
-                        String ownerName = existingProfile != null ? existingProfile.getDisplayOwnerName() : Bukkit.getOfflinePlayer(ownerId).getName();
-                        player.sendMessage(configManager.getMessage("admin-already-claimed", "<owner>", ownerName != null ? ownerName : "Unknown"));
-                        return;
-                    }
+                        if (claimManager.isChunkClaimed(pos)) {
+                            UUID ownerId = claimManager.getChunkOwner(pos);
+                            ClaimProfile existingProfile = claimManager.getProfile(ownerId);
+                            String ownerName = existingProfile != null ? existingProfile.getDisplayOwnerName() : Bukkit.getOfflinePlayer(ownerId).getName();
+                            player.sendMessage(configManager.getMessage("admin-already-claimed", "<owner>", ownerName != null ? ownerName : "Unknown"));
+                            return;
+                        }
 
-                    // Get or Create Admin Profile
-                    ClaimProfile adminProfile = claimManager.getProfile(org.ayosynk.landClaimPlugin.models.ClaimProfile.ADMIN_PROFILE_ID);
-                    if (adminProfile == null) {
-                        adminProfile = new ClaimProfile(org.ayosynk.landClaimPlugin.models.ClaimProfile.ADMIN_PROFILE_ID, org.ayosynk.landClaimPlugin.models.ClaimProfile.ADMIN_PROFILE_ID, "Admin");
-                        plugin.getCacheManager().getProfileCache().put(adminProfile.getProfileId(), adminProfile);
-                    }
+                        // Get or Create Admin Profile
+                        ClaimProfile adminProfile = claimManager.getProfile(org.ayosynk.landClaimPlugin.models.ClaimProfile.ADMIN_PROFILE_ID);
+                        if (adminProfile == null) {
+                            adminProfile = new ClaimProfile(org.ayosynk.landClaimPlugin.models.ClaimProfile.ADMIN_PROFILE_ID, org.ayosynk.landClaimPlugin.models.ClaimProfile.ADMIN_PROFILE_ID, "Admin");
+                            plugin.getCacheManager().getProfileCache().put(adminProfile.getProfileId(), adminProfile);
+                        }
 
-                    adminProfile.addChunk(pos);
-                    claimManager.addToSpatialIndex(pos, adminProfile);
-                    claimManager.saveAndSync(adminProfile);
+                        adminProfile.addChunk(pos);
+                        claimManager.addToSpatialIndex(pos, adminProfile);
+                        claimManager.saveAndSync(adminProfile);
 
-                    plugin.getVisualizationManager().invalidateCache(adminProfile.getProfileId());
-                    plugin.getHookManager().refreshMapHooks();
+                        plugin.getVisualizationManager().invalidateCache(adminProfile.getProfileId());
+                        plugin.getHookManager().refreshMapHooks();
 
-                    player.sendMessage(configManager.getMessage("admin-chunk-claimed"));
+                        player.sendMessage(configManager.getMessage("admin-chunk-claimed"));
+                    });
                 }));
 
         // /claim admin menu (Player only - opens GUI)
@@ -217,8 +219,10 @@ public class AdminCommand implements LandClaimCommand {
         manager.command(adminBase.literal("reload")
                 .handler(context -> {
                     CommandSender sender = context.sender().source();
-                    plugin.reloadPlugin();
-                    sender.sendMessage(configManager.getMessage("reloaded"));
+                    FoliaScheduler.runTask(plugin, () -> {
+                        plugin.reloadPlugin();
+                        sender.sendMessage(configManager.getMessage("reloaded"));
+                    });
                 }));
     }
 
@@ -1097,7 +1101,7 @@ public class AdminCommand implements LandClaimCommand {
                         .deserialize("<green>Owner alias for claim '<white>" + safeClaimName + "<green>' set to: <white>" + safeAlias));
             }
 
-            plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+            claimManager.saveAndSync(profile);
         });
     }
 

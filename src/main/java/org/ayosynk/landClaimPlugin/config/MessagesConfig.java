@@ -95,6 +95,7 @@ public class MessagesConfig extends OkaeriConfig {
     public String claimLimitReached = "<red>You have reached your claim limit of <limit>.";
     public String notConnected = "<red>Your claims must be connected.";
     public String tooCloseToWorldguard = "<red>You are too close to a WorldGuard region. Minimum gap: <gap>";
+    public String worldguardRegionProtected = "<red>You cannot claim inside a WorldGuard protected region.";
     public String tooCloseToOtherClaim = "<red>You are too close to another player's claim. Minimum gap: <gap>";
     public String commandBlocked = "<red>This command is blocked in claims.";
     public String roleRemoved = "<green>Role assigned to player successfully removed.";

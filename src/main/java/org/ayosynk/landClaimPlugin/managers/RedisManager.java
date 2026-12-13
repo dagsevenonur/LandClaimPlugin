@@ -13,10 +13,12 @@ import java.util.concurrent.CompletableFuture;
 public class RedisManager {
 
     private final LandClaimPlugin plugin;
+    private final String serverId = UUID.randomUUID().toString();
     private JedisPool jedisPool;
     private JedisPubSub pubSub;
     private static final int MAX_RECONNECT_ATTEMPTS = 5;
     private int reconnectAttempts = 0;
+    private volatile boolean shuttingDown = false;
 
     public RedisManager(LandClaimPlugin plugin) {
         this.plugin = plugin;
@@ -72,13 +74,16 @@ public class RedisManager {
                 reconnectAttempts = 0; // Reset on successful connection
                 jedis.subscribe(pubSub, config.channel);
             } catch (Exception e) {
-                if (!jedisPool.isClosed()) {
+                if (!shuttingDown && jedisPool != null && !jedisPool.isClosed()) {
                     reconnectAttempts++;
                     plugin.getLogger().warning("Redis subscriber disconnected (attempt " + reconnectAttempts + "/" + MAX_RECONNECT_ATTEMPTS + "). Attempting to restart...");
                     try {
                         Thread.sleep(5000);
-                        startSubscriber();
+                        if (!shuttingDown && jedisPool != null && !jedisPool.isClosed()) {
+                            startSubscriber();
+                        }
                     } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
                     }
                 }
             }
@@ -86,7 +91,21 @@ public class RedisManager {
     }
 
     private void handleMessage(String message) {
-        String[] parts = message.split(":", 2);
+        if (message == null || message.isEmpty() || shuttingDown) {
+            return;
+        }
+
+        String payload = message;
+        int sepIdx = message.indexOf('|');
+        if (sepIdx > 0) {
+            String originServerId = message.substring(0, sepIdx);
+            if (serverId.equals(originServerId)) {
+                return; // Ignore self-echo published by this server
+            }
+            payload = message.substring(sepIdx + 1);
+        }
+
+        String[] parts = payload.split(":", 2);
         if (parts.length != 2)
             return;
 
@@ -100,15 +119,23 @@ public class RedisManager {
             switch (action) {
                 case "INVALIDATE_PLAYER":
                     cache.getPlayerCache().invalidate(targetId);
+                    if (org.bukkit.Bukkit.getPlayer(targetId) != null && plugin.getDatabaseManager() != null) {
+                        plugin.getDatabaseManager().getPlayerDao().getPlayer(targetId)
+                                .thenAccept(cp -> {
+                                    if (cp != null) {
+                                        cache.getPlayerCache().put(targetId, cp);
+                                    }
+                                });
+                    }
                     break;
                 case "INVALIDATE_PROFILE":
-                    // Clean up spatial index before invalidating cache
-                    org.ayosynk.landClaimPlugin.managers.ClaimManager claimManager = plugin.getClaimManager();
+                    ClaimManager claimManager = plugin.getClaimManager();
                     if (claimManager != null) {
-                        // Remove all chunks for this profile from spatial index
-                        claimManager.removeAllChunksForProfile(targetId);
+                        // Reload from database so spatial index and cache reflect the remote update
+                        claimManager.reloadProfileFromDatabase(targetId);
+                    } else {
+                        cache.getProfileCache().invalidate(targetId);
                     }
-                    cache.getProfileCache().invalidate(targetId);
                     break;
             }
         } catch (IllegalArgumentException e) {
@@ -117,22 +144,33 @@ public class RedisManager {
     }
 
     public void publishUpdate(String action, UUID targetId) {
-        if (jedisPool == null || jedisPool.isClosed())
+        if (shuttingDown || jedisPool == null || jedisPool.isClosed() || targetId == null)
             return;
 
         CompletableFuture.runAsync(() -> {
+            if (shuttingDown || jedisPool == null || jedisPool.isClosed()) {
+                return;
+            }
             try (Jedis jedis = jedisPool.getResource()) {
                 String channel = plugin.getConfigManager().getPluginConfig().redis.channel;
-                jedis.publish(channel, action + ":" + targetId.toString());
+                jedis.publish(channel, serverId + "|" + action + ":" + targetId.toString());
             } catch (Exception e) {
-                plugin.getLogger().warning("Failed to publish Redis update: " + e.getMessage());
+                if (!shuttingDown) {
+                    plugin.getLogger().warning("Failed to publish Redis update: " + e.getMessage());
+                }
             }
         });
     }
 
     public void shutdown() {
+        shuttingDown = true;
         if (pubSub != null) {
-            pubSub.unsubscribe();
+            try {
+                if (pubSub.isSubscribed()) {
+                    pubSub.unsubscribe();
+                }
+            } catch (Exception ignored) {
+            }
         }
         if (jedisPool != null && !jedisPool.isClosed()) {
             jedisPool.close();

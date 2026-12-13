@@ -51,6 +51,49 @@ public class ClaimManager {
         chunkToProfileMap.values().removeIf(p -> p.getProfileId().equals(ownerId));
     }
 
+    /**
+     * Reloads a single profile from SQL and atomically reconciles the in-memory
+     * cache and spatial index (used on cross-server Redis invalidation events).
+     */
+    public java.util.concurrent.CompletableFuture<Void> reloadProfileFromDatabase(UUID profileId) {
+        if (profileId == null || plugin.getDatabaseManager() == null) {
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
+        return plugin.getDatabaseManager().getProfileDao().getProfile(profileId)
+                .thenAccept(reloaded -> {
+                    if (reloaded != null) {
+                        plugin.getCacheManager().getProfileCache().put(profileId, reloaded);
+                        for (ChunkPosition chunk : reloaded.getOwnedChunks()) {
+                            chunkToProfileMap.put(chunk, reloaded);
+                        }
+                        chunkToProfileMap.entrySet().removeIf(entry ->
+                                entry.getValue().getProfileId().equals(profileId)
+                                        && !reloaded.ownsChunk(entry.getKey()));
+                    } else {
+                        removeAllChunksForProfile(profileId);
+                        plugin.getCacheManager().getProfileCache().invalidate(profileId);
+                    }
+                    if (plugin.getVisualizationManager() != null) {
+                        plugin.getVisualizationManager().invalidateCache(profileId);
+                    }
+                    if (plugin.isEnabled()) {
+                        org.ayosynk.landClaimPlugin.util.FoliaScheduler.runTask(plugin, () -> {
+                            if (plugin.getClaimStoneManager() != null) {
+                                plugin.getClaimStoneManager().rebuildIndex();
+                            }
+                            if (plugin.getHookManager() != null) {
+                                plugin.getHookManager().refreshMapHooks();
+                            }
+                        });
+                    }
+                })
+                .exceptionally(ex -> {
+                    plugin.getLogger().severe("Failed to reload profile " + profileId + " from database: " + ex.getMessage());
+                    ex.printStackTrace();
+                    return null;
+                });
+    }
+
     public ClaimManager(LandClaimPlugin plugin, ConfigManager configManager) {
         this.plugin = plugin;
         this.configManager = configManager;
@@ -440,11 +483,15 @@ public class ClaimManager {
             }
         }
 
-        int worldGuardGap = configManager.getWorldGuardGap();
-        if (worldGuardGap > 0) {
+        if (plugin.getHookManager() != null && plugin.getHookManager().isWorldGuardEnabled()) {
+            int worldGuardGap = Math.max(0, configManager.getWorldGuardGap());
             if (isTooCloseToWorldGuardRegion(pos, worldGuardGap)) {
-                player.sendMessage(
-                        configManager.getMessage("too-close-to-worldguard", "<gap>", String.valueOf(worldGuardGap)));
+                if (worldGuardGap == 0) {
+                    player.sendMessage(configManager.getMessage("worldguard-region-protected"));
+                } else {
+                    player.sendMessage(
+                            configManager.getMessage("too-close-to-worldguard", "<gap>", String.valueOf(worldGuardGap)));
+                }
                 return false;
             }
         }
@@ -545,7 +592,8 @@ public class ClaimManager {
         // Sort by distance from center so closest chunks are claimed first
         candidates.sort(Comparator.comparingInt(p -> Math.abs(p.x() - centerX) + Math.abs(p.z() - centerZ)));
 
-        int worldGuardGap = configManager.getWorldGuardGap();
+        boolean worldGuardEnabled = plugin.getHookManager() != null && plugin.getHookManager().isWorldGuardEnabled();
+        int worldGuardGap = Math.max(0, configManager.getWorldGuardGap());
         int minGap = configManager.getMinClaimGap();
         boolean requireConnected = configManager.requireConnectedClaims();
 
@@ -560,7 +608,7 @@ public class ClaimManager {
                 continue;
             }
 
-            if (worldGuardGap > 0 && isTooCloseToWorldGuardRegion(pos, worldGuardGap)) {
+            if (worldGuardEnabled && isTooCloseToWorldGuardRegion(pos, worldGuardGap)) {
                 continue;
             }
 

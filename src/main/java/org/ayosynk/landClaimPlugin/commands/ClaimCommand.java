@@ -20,10 +20,10 @@ import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.parser.standard.IntegerParser;
 import org.incendo.cloud.parser.standard.StringParser;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -37,8 +37,8 @@ public class ClaimCommand implements LandClaimCommand {
     private final ConfigManager configManager;
     private final VisualizationManager visualizationManager;
 
-    private final Map<UUID, Boolean> autoClaimPlayers = new HashMap<>();
-    private final Map<UUID, Boolean> autoUnclaimPlayers = new HashMap<>();
+    private final Map<UUID, Boolean> autoClaimPlayers = new ConcurrentHashMap<>();
+    private final Map<UUID, Boolean> autoUnclaimPlayers = new ConcurrentHashMap<>();
 
     public ClaimCommand(LandClaimPlugin plugin, ClaimManager claimManager,
             ConfigManager configManager, VisualizationManager visualizationManager) {
@@ -246,8 +246,10 @@ public class ClaimCommand implements LandClaimCommand {
                 .permission("landclaim.admin")
                 .handler(context -> {
                     org.bukkit.command.CommandSender sender = context.sender().source();
-                    plugin.reloadPlugin();
-                    sender.sendMessage(configManager.getMessage("reloaded"));
+                    FoliaScheduler.runTask(plugin, () -> {
+                        plugin.reloadPlugin();
+                        sender.sendMessage(configManager.getMessage("reloaded"));
+                    });
                 }));
 
         // /claim pvp <on|off> [time_seconds]
@@ -338,7 +340,7 @@ public class ClaimCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.minimap", plugin)) return;
-                    plugin.getMinimapManager().giveOrOpenMinimap(player);
+                    FoliaScheduler.runForPlayer(plugin, player, () -> plugin.getMinimapManager().giveOrOpenMinimap(player));
                 }));
 
         // /claim map
@@ -346,7 +348,7 @@ public class ClaimCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.minimap", plugin)) return;
-                    plugin.getMinimapManager().giveOrOpenMinimap(player);
+                    FoliaScheduler.runForPlayer(plugin, player, () -> plugin.getMinimapManager().giveOrOpenMinimap(player));
                 }));
 
         // /claim menu map
@@ -354,7 +356,7 @@ public class ClaimCommand implements LandClaimCommand {
                 .handler(context -> {
                     Player player = context.sender().source();
                     if (!org.ayosynk.landClaimPlugin.gui.GuiHelper.checkPermission(player, "landclaim.minimap", plugin)) return;
-                    plugin.getMinimapManager().giveOrOpenMinimap(player);
+                    FoliaScheduler.runForPlayer(plugin, player, () -> plugin.getMinimapManager().giveOrOpenMinimap(player));
                 }));
 
         // /claim menu warps
@@ -638,7 +640,7 @@ public class ClaimCommand implements LandClaimCommand {
     }
 
     private void togglePvp(Player player, boolean enable, Integer time) {
-        FoliaScheduler.runAsync(plugin, () -> {
+        FoliaScheduler.runForPlayer(plugin, player, () -> {
             org.ayosynk.landClaimPlugin.models.ChunkPosition pos = new org.ayosynk.landClaimPlugin.models.ChunkPosition(player.getLocation());
             ClaimProfile profile = claimManager.getProfileAt(pos);
 
@@ -664,7 +666,7 @@ public class ClaimCommand implements LandClaimCommand {
                     if (profile.isPvpEnabled() && profile.getPvpTimerEnd() == endTime) {
                         profile.setPvpEnabled(false);
                         profile.setPvpTimerEnd(0L);
-                        plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+                        claimManager.saveAndSync(profile);
 
                         String expireMsg = configManager.getMessage("pvp-disabled");
                         // Folia: player.getLocation() requires the player's region thread.
@@ -686,7 +688,7 @@ public class ClaimCommand implements LandClaimCommand {
                 profile.setPvpTimerEnd(0L);
             }
 
-            plugin.getDatabaseManager().getProfileDao().saveProfile(profile);
+            claimManager.saveAndSync(profile);
 
             // Broadcast to players in the claim
             String messageKey = enable ? (time != null ? "pvp-enabled-temp" : "pvp-enabled") : "pvp-disabled";

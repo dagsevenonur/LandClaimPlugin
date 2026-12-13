@@ -34,6 +34,8 @@ public class VisualizationManager {
     private final Map<UUID, Long> temporaryTimers = new ConcurrentHashMap<>();
 
     private final Map<UUID, List<BlockDisplay>> activeDisplays = new ConcurrentHashMap<>();
+    private FoliaScheduler.ScheduledHandle timerCleanupHandle;
+    private FoliaScheduler.ScheduledHandle particleTaskHandle;
 
     // Hex → stained glass mapping for Display Entity mode
     private static final Map<String, Material> HEX_TO_GLASS = Map.ofEntries(
@@ -67,7 +69,7 @@ public class VisualizationManager {
         //   2) Per-player particle respawn — must run on each player's region thread on Folia
         // runPlayerTaskTimer dispatches per-player work to the correct thread on Folia and
         // runs the global bookkeeping on the global region (or main thread on Paper).
-        FoliaScheduler.runTaskTimer(plugin, () -> {
+        timerCleanupHandle = FoliaScheduler.runTaskTimer(plugin, () -> {
             long now = System.currentTimeMillis();
 
             // Clean up expired temporary timers (thread-safe with ConcurrentHashMap)
@@ -88,7 +90,7 @@ public class VisualizationManager {
             }
         }, 40L, 40L);
 
-        FoliaScheduler.runPlayerTaskTimer(plugin, player -> {
+        particleTaskHandle = FoliaScheduler.runPlayerTaskTimer(plugin, player -> {
             if (player == null || !player.isOnline()) return;
             UUID playerId = player.getUniqueId();
             boolean inActive = visualizationActive.containsKey(playerId);
@@ -383,25 +385,35 @@ public class VisualizationManager {
     }
 
     private void clearDisplays(UUID playerId) {
+        Runnable work = () -> removeTrackedDisplaysDirect(playerId);
+        if (!plugin.isEnabled()) {
+            work.run();
+            return;
+        }
         // Removing entities (BlockDisplay) must run on the entity's region thread on Folia.
         // The displays are owned by the player's region (they're visible only to that player
         // and spawned in chunks near them), so we route to the player's region. If the player
         // has logged out, fall back to a global-region task to clear stale entries.
         Player player = Bukkit.getPlayer(playerId);
-        Runnable work = () -> {
-            List<BlockDisplay> displays = activeDisplays.remove(playerId);
-            if (displays != null) {
-                for (BlockDisplay display : displays) {
-                    if (display.isValid()) {
-                        display.remove();
-                    }
-                }
-            }
-        };
         if (player != null) {
             FoliaScheduler.runForPlayer(plugin, player, work);
         } else {
             FoliaScheduler.runTask(plugin, work);
+        }
+    }
+
+    private void removeTrackedDisplaysDirect(UUID playerId) {
+        List<BlockDisplay> displays = activeDisplays.remove(playerId);
+        if (displays != null) {
+            for (BlockDisplay display : displays) {
+                try {
+                    if (display != null && display.isValid()) {
+                        display.remove();
+                    }
+                } catch (Exception ignored) {
+                    // Best-effort during shutdown (displays are non-persistent)
+                }
+            }
         }
     }
 
@@ -490,8 +502,19 @@ public class VisualizationManager {
     }
 
     public void cleanupLocalDisplays() {
-        for (UUID playerId : new ArrayList<>(activeDisplays.keySet())) {
-            clearDisplays(playerId);
+        if (timerCleanupHandle != null) {
+            timerCleanupHandle.cancel();
+            timerCleanupHandle = null;
         }
+        if (particleTaskHandle != null) {
+            particleTaskHandle.cancel();
+            particleTaskHandle = null;
+        }
+        for (UUID playerId : new ArrayList<>(activeDisplays.keySet())) {
+            removeTrackedDisplaysDirect(playerId);
+        }
+        activeDisplays.clear();
+        visualizationActive.clear();
+        temporaryTimers.clear();
     }
 }

@@ -67,7 +67,7 @@ public class SQLFarmerDao implements FarmerDao {
 
     @Override
     public CompletableFuture<Map<UUID, ClaimFarmer>> loadAllFarmers() {
-        return CompletableFuture.supplyAsync(() -> {
+        return dbManager.supplyAsync(() -> {
             Map<UUID, ClaimFarmer> result = new HashMap<>();
             String p = prefix();
 
@@ -129,7 +129,7 @@ public class SQLFarmerDao implements FarmerDao {
 
     @Override
     public CompletableFuture<Void> saveFarmer(ClaimFarmer farmer) {
-        return CompletableFuture.runAsync(() -> saveFarmerSync(farmer));
+        return dbManager.runAsync(() -> saveFarmerSync(farmer));
     }
 
     @Override
@@ -216,7 +216,7 @@ public class SQLFarmerDao implements FarmerDao {
 
     @Override
     public CompletableFuture<Void> deleteFarmer(UUID profileId) {
-        return CompletableFuture.runAsync(() -> {
+        return dbManager.runAsync(() -> {
             String p = prefix();
             String pid = profileId.toString();
 

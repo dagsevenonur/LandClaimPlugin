@@ -109,7 +109,12 @@ public class FarmerManager {
             flushHandle.cancel();
             flushHandle = null;
         }
-        flushDirtySync();
+        try {
+            flushDirtySync();
+        } catch (Exception e) {
+            plugin.getLogger().severe("Failed to flush dirty farmers during shutdown: " + e.getMessage());
+            e.printStackTrace();
+        }
         cleanupAllEntities();
     }
 
@@ -853,15 +858,23 @@ public class FarmerManager {
 
     public void cleanupAllEntities() {
         for (Villager v : activeNpcs.values()) {
-            if (v != null && !v.isDead()) {
-                v.remove();
+            try {
+                if (v != null && !v.isDead()) {
+                    v.remove();
+                }
+            } catch (Exception ignored) {
+                // Best-effort during shutdown (NPCs are non-persistent)
             }
         }
         activeNpcs.clear();
 
         for (TextDisplay td : activeHolograms.values()) {
-            if (td != null && !td.isDead()) {
-                td.remove();
+            try {
+                if (td != null && !td.isDead()) {
+                    td.remove();
+                }
+            } catch (Exception ignored) {
+                // Best-effort during shutdown (holograms are non-persistent)
             }
         }
         activeHolograms.clear();

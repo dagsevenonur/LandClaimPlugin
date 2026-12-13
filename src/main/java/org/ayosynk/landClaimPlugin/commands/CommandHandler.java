@@ -8,7 +8,6 @@ import org.ayosynk.landClaimPlugin.managers.ConfigManager;
 
 import org.ayosynk.landClaimPlugin.managers.VisualizationManager;
 import org.ayosynk.landClaimPlugin.managers.WarpManager;
-import org.ayosynk.landClaimPlugin.util.FoliaScheduler;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.execution.ExecutionCoordinator;
@@ -20,28 +19,14 @@ import org.incendo.cloud.exception.handling.ExceptionContext;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Central command registry and coordinator.
  *
- * <p>Uses a custom {@link ExecutionCoordinator} with per-phase thread isolation:</p>
- * <ul>
- *   <li>Parsing: non-scheduling executor (calling thread) — lightweight tokenization</li>
- *   <li>Suggestions: non-scheduling executor (calling thread) — prevents deadlocks</li>
- *   <li>Execution:
- *     <ul>
- *       <li><b>Paper</b>: dedicated 4-thread daemon pool (off main thread for DB/GUI work)</li>
- *       <li><b>Folia</b>: {@code simpleCoordinator()} so handlers run on the calling
- *           thread, which is the player's region thread. The dedicated pool is unsafe on
- *           Folia because pool threads are not region threads, and any
- *           {@code player.getLocation() / new ChunkPosition(...)} call would fail the
- *           Folia main-thread check.</li>
- *     </ul>
- *   </li>
- * </ul>
+ * <p>Uses {@link ExecutionCoordinator#simpleCoordinator()} on both Paper and Folia so
+ * command handlers always execute on the calling server/region thread, which is required
+ * for synchronous Bukkit events, world/chunk access, and inventory APIs. Blocking database
+ * and network work is offloaded explicitly to async executors inside the DAOs and managers.</p>
  *
  * Each command group is a separate {@link LandClaimCommand} implementation registered
  * modularly.
@@ -49,33 +34,12 @@ import java.util.concurrent.TimeUnit;
 public class CommandHandler {
 
     private final ClaimCommand claimCommand;
-    private final ExecutorService commandExecutor;
 
     public CommandHandler(LandClaimPlugin plugin, ClaimManager claimManager,
             ConfigManager configManager,
             VisualizationManager visualizationManager, WarpManager warpManager) {
 
-        ExecutionCoordinator<Source> coordinator;
-        if (FoliaScheduler.isFolia()) {
-            // Folia: let handlers run on the calling thread (the player's region thread).
-            // Command handlers that need to do region-mutating work must explicitly route
-            // via FoliaScheduler.runForPlayer / runAtLocation.
-            coordinator = ExecutionCoordinator.simpleCoordinator();
-            commandExecutor = null;
-        } else {
-            // Paper: dedicated thread pool for off-main-thread command execution.
-            commandExecutor = Executors.newFixedThreadPool(4, r -> {
-                Thread t = new Thread(r, "LandClaim-Command-Worker");
-                t.setDaemon(true);
-                return t;
-            });
-
-            coordinator = ExecutionCoordinator.<Source>builder()
-                    .parsingExecutor(ExecutionCoordinator.nonSchedulingExecutor())
-                    .suggestionsExecutor(ExecutionCoordinator.nonSchedulingExecutor())
-                    .executionSchedulingExecutor(commandExecutor)
-                    .build();
-        }
+        ExecutionCoordinator<Source> coordinator = ExecutionCoordinator.simpleCoordinator();
 
         PaperCommandManager<Source> commandManager;
         try {
@@ -160,21 +124,9 @@ public class CommandHandler {
     }
 
     /**
-     * Gracefully shuts down the command executor thread pool.
-     * Call this from LandClaimPlugin.onDisable().
-     * No-op on Folia (no dedicated pool was created).
+     * Lifecycle hook called from LandClaimPlugin.onDisable().
+     * No-op because commands run on Cloud's simpleCoordinator() without a separate worker pool.
      */
     public void shutdown() {
-        if (commandExecutor != null && !commandExecutor.isShutdown()) {
-            commandExecutor.shutdown();
-            try {
-                if (!commandExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-                    commandExecutor.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                commandExecutor.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }
     }
 }

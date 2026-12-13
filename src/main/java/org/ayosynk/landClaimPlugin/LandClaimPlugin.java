@@ -129,41 +129,65 @@ public class LandClaimPlugin extends JavaPlugin implements LandClaimAPI {
 
     @Override
     public void onDisable() {
-        try {
-            // Shutdown commands executor gracefully
+        // 1. Stop accepting new command / decay work first
+        safeShutdown("commandHandler", () -> {
             if (commandHandler != null) {
                 commandHandler.shutdown();
             }
-
-            // Save persistent data synchronously before exit
-            if (warpManager != null) {
-                warpManager.save();
-                getLogger().info("Saved warp data.");
+        });
+        safeShutdown("claimDecayManager", () -> {
+            if (claimDecayManager != null) {
+                claimDecayManager.shutdown();
             }
+        });
 
-            // Clear visual effects
+        // 2. Clear non-persistent visual entities without scheduling tasks while disabled
+        safeShutdown("visualizationManager", () -> {
             if (visualizationManager != null) {
                 visualizationManager.cleanupLocalDisplays();
                 getLogger().info("Cleared active visualization displays.");
             }
+        });
+        safeShutdown("claimStoneManager", () -> {
             if (claimStoneManager != null) {
                 claimStoneManager.cleanupAllDisplays();
             }
+        });
+
+        // 3. Flush persistent data BEFORE closing DB pool
+        safeShutdown("farmerManager", () -> {
             if (farmerManager != null) {
                 farmerManager.shutdown();
             }
+        });
+        safeShutdown("warpManager", () -> {
+            if (warpManager != null) {
+                warpManager.save();
+                getLogger().info("Saved warp data.");
+            }
+        });
 
-            // Close external connections
+        // 4. Drain in-flight async DB writes, then close DB and Redis connections
+        safeShutdown("databaseManager", () -> {
             if (databaseManager != null) {
                 databaseManager.shutdown();
             }
+        });
+        safeShutdown("redisManager", () -> {
             if (redisManager != null) {
                 redisManager.shutdown();
             }
+        });
 
-            getLogger().info("LandClaim has been successfully disabled!");
-        } catch (Exception e) {
-            getLogger().severe("Error while disabling LandClaim: " + e.getMessage());
+        getLogger().info("LandClaim has been successfully disabled!");
+    }
+
+    private void safeShutdown(String component, Runnable action) {
+        try {
+            action.run();
+        } catch (Throwable t) {
+            getLogger().severe("Error while shutting down " + component + ": " + t.getMessage());
+            t.printStackTrace();
         }
     }
 
